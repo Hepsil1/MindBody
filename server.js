@@ -150,6 +150,20 @@ app.use(
 );
 app.use(express.static("public", { maxAge: "1h", setHeaders: setStaticTypes }));
 
+// A srcset lists every width (-400w … -1600w). Photos uploaded before the
+// upload code wrote all of them lack the wider files, and <picture> does not
+// fall back after a 404 — so answer a missing /uploads variant with the master
+// of the same photo instead of a broken image.
+const uploadsRoot = path.default.resolve("public", "uploads");
+app.get(/^\/uploads\/(.+)-(?:400|800|1200|1600|2400)w\.(webp|avif)$/, (req, res, next) => {
+    const master = path.default.resolve(uploadsRoot, `${req.params[0]}.${req.params[1]}`);
+    if (!master.startsWith(uploadsRoot + path.default.sep)) return next();
+    if (master.endsWith(".avif")) res.type("image/avif");
+    res.sendFile(master, { maxAge: "1h" }, (err) => {
+        if (err) next();
+    });
+});
+
 // Quiet-404 filter — runs AFTER static so we only catch real misses:
 // bot probes (/.env, /wp-admin, etc.) and stale chunk requests from
 // pre-deploy browser caches. Current build hashes are served by the

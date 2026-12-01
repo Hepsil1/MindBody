@@ -84,6 +84,9 @@ const uah = (n: number) => `${new Intl.NumberFormat("uk-UA").format(n)} ₴`;
 
 const shortDate = (iso: string) =>
     new Intl.DateTimeFormat("uk-UA", {
+        // fixed zone: the server runs in UTC, the browser in Kyiv time — without
+        // this the hour differs and React reports a hydration mismatch (#418)
+        timeZone: "Europe/Kyiv",
         day: "2-digit",
         month: "short",
         hour: "2-digit",

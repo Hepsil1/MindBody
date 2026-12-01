@@ -3,6 +3,7 @@ import {
     useLoaderData,
     useFetcher,
     useNavigate,
+    useLocation,
     useBlocker,
     Link,
     isRouteErrorResponse,
@@ -10,7 +11,6 @@ import {
 import { useState, useEffect, useMemo, useRef } from "react";
 import { prisma } from "../../../db.server";
 import { requireAdmin } from "../../../utils/admin-guard.server";
-import { uploadFile } from "../../../utils/upload.server";
 import { parseAndMergeFilterConfig } from "../../../utils/filters";
 import {
     ALLOWED_CATEGORY_SLUGS,
@@ -322,21 +322,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
         const formData = await request.formData();
         const intent = formData.get("intent");
 
-        if (intent === "upload_image") {
-            const file = formData.get("file");
-            if (!file) return { error: "No file selected" };
-
-            try {
-                const uploadedUrl = await uploadFile(file);
-                if (!uploadedUrl) return { error: "Failed to process image" };
-
-                return { imageUrl: uploadedUrl };
-            } catch (e) {
-                console.error("Upload failed:", e);
-                return { error: "Failed to process image" };
-            }
-        }
-
         if (intent === "save_product") {
             const isNew = params.id === "new" || !params.id;
             const id = isNew ? generateUUID() : (params.id as string);
@@ -600,6 +585,36 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
 }
 
+// --- Photo upload (browser side) ---
+type UploadResult = { imageUrl: string } | { error: string };
+
+/** Upload one photo; retries once on a dropped connection or a 5xx (a deploy). */
+async function uploadPhoto(file: File): Promise<UploadResult> {
+    let lastError = "Не вдалося завантажити фото. Перевірте інтернет і спробуйте ще раз.";
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const fd = new FormData();
+            fd.append("file", file);
+            const res = await fetch("/admin/api/upload", {
+                method: "POST",
+                body: fd,
+                signal: AbortSignal.timeout(180_000),
+            });
+            const data = (await res.json().catch(() => null)) as {
+                imageUrl?: string;
+                error?: string;
+            } | null;
+            if (res.ok && data?.imageUrl) return { imageUrl: data.imageUrl };
+            if (data?.error) lastError = data.error;
+            if (res.status < 500) return { error: lastError };
+        } catch {
+            // network error / timeout — retry once
+        }
+        await new Promise((r) => setTimeout(r, 1500));
+    }
+    return { error: lastError };
+}
+
 // --- Icons ---
 const UploadIcon = () => (
     <svg
@@ -747,7 +762,19 @@ export function ErrorBoundary({ error }: { error: unknown }) {
 }
 
 // --- Component ---
-export default function AdminProductEdit() {
+/**
+ * One route component serves /new and /:id. React keeps a component's state
+ * when only its props/loader data change, so going from one product to
+ * another (a sibling colour, "add another colour") kept the PREVIOUS
+ * product's form and saving wrote it over the new one. Keying on the URL
+ * gives each product its own form.
+ */
+export default function AdminProductRoute() {
+    const location = useLocation();
+    return <AdminProductEdit key={location.pathname + location.search} />;
+}
+
+function AdminProductEdit() {
     const {
         product,
         filterConfigs,
@@ -787,6 +814,12 @@ export default function AdminProductEdit() {
     const productId =
         !isNew && product && "id" in product && typeof product.id === "string" ? product.id : null;
 
+    // Photo upload queue (the upload handler is further down).
+    const [uploadQueue, setUploadQueue] = useState<File[]>([]);
+    const [uploadTotal, setUploadTotal] = useState(0);
+    const uploadInFlight = useRef(false);
+    const uploading = uploadQueue.length > 0;
+
     // --- Unsaved-changes guard --------------------------------------------
     // Warn before the operator navigates away (sidebar / back / swipe-back) and
     // silently loses edits. `stock` is excluded from the dirty check — it's
@@ -803,7 +836,9 @@ export default function AdminProductEdit() {
     );
     const blocker = useBlocker(
         ({ currentLocation, nextLocation }) =>
-            isDirty && !fetcher.data?.success && currentLocation.pathname !== nextLocation.pathname,
+            (isDirty || uploading) &&
+            !fetcher.data?.success &&
+            currentLocation.pathname !== nextLocation.pathname,
     );
     useEffect(() => {
         if (blocker.state !== "blocked") return;
@@ -814,13 +849,10 @@ export default function AdminProductEdit() {
         }
     }, [blocker]);
 
-    // Upload Handler — several photos can be picked at once; they are queued and
-    // uploaded one by one through the same fetcher (the server handles one file
-    // per request, and a second fetcher.submit would cancel the one in flight).
-    const [uploadQueue, setUploadQueue] = useState<File[]>([]);
-    const [uploadTotal, setUploadTotal] = useState(0);
-    const uploadInFlight = useRef(false);
-    const uploadPrevData = useRef<unknown>(undefined);
+    // Upload Handler — several photos can be picked at once; they go one by one
+    // through plain fetch() to /admin/api/upload. A failed upload (dropped
+    // connection, 502 during a deploy) becomes a message and the rest of the
+    // form stays exactly as typed.
     const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files ?? []);
         // Clear the input so the SAME files can be re-picked after an error.
@@ -856,50 +888,29 @@ export default function AdminProductEdit() {
         }
     };
     useEffect(() => {
-        if (fetcher.state === "idle") {
-            if (
-                uploadInFlight.current &&
-                (fetcher.data === uploadPrevData.current ||
-                    (!fetcher.data?.imageUrl && !fetcher.data?.error))
-            ) {
-                void import("sonner").then(({ toast }) =>
-                    toast.error("Не вдалося завантажити фото (таймаут або помилка сервера)."),
-                );
-            }
-            uploadInFlight.current = false;
-        }
-    }, [fetcher.state, fetcher.data]);
-    useEffect(() => {
-        if (uploadInFlight.current || fetcher.state !== "idle") return;
-        if (uploadQueue.length === 0) {
+        const next = uploadQueue[0];
+        if (!next) {
             if (uploadTotal) setUploadTotal(0);
             return;
         }
-        const [next, ...rest] = uploadQueue;
+        if (uploadInFlight.current) return;
         uploadInFlight.current = true;
-        uploadPrevData.current = fetcher.data;
-        setUploadQueue(rest);
-        const fd = new FormData();
-        fd.append("intent", "upload_image");
-        fd.append("file", next);
-        fetcher.submit(fd, { method: "post", encType: "multipart/form-data" });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [fetcher.state, uploadQueue]);
-    const uploadingNow =
-        fetcher.state !== "idle" && fetcher.formData?.get("intent") === "upload_image";
-    const uploadsLeft = uploadQueue.length + (uploadingNow ? 1 : 0);
-    const uploadDone = uploadTotal - uploadsLeft;
-
-    // Append a freshly-uploaded image, de-duplicated (guards against React
-    // strict-mode double-invoke and re-uploading an identical URL).
-    useEffect(() => {
-        const url = fetcher.data?.imageUrl;
-        if (url) {
-            setFormData((prev) =>
-                prev.images.includes(url) ? prev : { ...prev, images: [...prev.images, url] },
-            );
-        }
-    }, [fetcher.data]);
+        void uploadPhoto(next).then(async (result) => {
+            if ("imageUrl" in result) {
+                const url = result.imageUrl;
+                // De-duplicated: guards against strict-mode double-invoke.
+                setFormData((prev) =>
+                    prev.images.includes(url) ? prev : { ...prev, images: [...prev.images, url] },
+                );
+            } else {
+                const { toast } = await import("sonner");
+                toast.error(`${next.name}: ${result.error}`);
+            }
+            uploadInFlight.current = false;
+            setUploadQueue((q) => q.slice(1));
+        });
+    }, [uploadQueue, uploadTotal]);
+    const uploadDone = uploadTotal - uploadQueue.length;
 
     // Save Handler
     // Client-side mirror of the server's required-field gate, so the Save
@@ -926,12 +937,15 @@ export default function AdminProductEdit() {
     });
     const publishIssues = publishChecks.filter((c) => !c.ok).map((c) => c.label);
     const wantsActive = formData.status === "active";
-    const canSave = missingFields.length === 0 && (!wantsActive || publishIssues.length === 0);
+    const canSave =
+        !uploading && missingFields.length === 0 && (!wantsActive || publishIssues.length === 0);
     const saveBlockMessage = canSave
         ? undefined
-        : missingFields.length > 0
-          ? `Заповніть: ${missingFields.join(", ")}`
-          : `Для публікації: ${publishIssues.join(", ").toLowerCase()}`;
+        : uploading
+          ? `Завантажуємо фото (${Math.min(uploadDone + 1, uploadTotal)} з ${uploadTotal}) — зачекайте, щоб не загубити їх`
+          : missingFields.length > 0
+            ? `Заповніть: ${missingFields.join(", ")}`
+            : `Для публікації: ${publishIssues.join(", ").toLowerCase()}`;
 
     const handleSave = () => {
         if (!canSave) return;
@@ -2062,9 +2076,7 @@ export default function AdminProductEdit() {
                                         hidden
                                         onChange={handleImageUpload}
                                     />
-                                    {uploadTotal > 0 ||
-                                    (fetcher.state !== "idle" &&
-                                        fetcher.formData?.get("intent") === "upload_image") ? (
+                                    {uploading ? (
                                         <>
                                             <div
                                                 style={{

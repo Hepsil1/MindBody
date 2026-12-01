@@ -61,6 +61,10 @@ export async function uploadFile(
         // while keeping upload + variant generation under ~1-2s; hero/slides keep 3500px via opts.hq.
         const maxDim = opts.hq ? 3500 : 2400;
         await sharp(buffer)
+            // Phones store portrait shots as a landscape raster plus an EXIF
+            // "rotate" flag, and the re-encode below drops the EXIF — so apply
+            // the rotation first or the photo lands sideways on the site.
+            .rotate()
             .resize({ width: maxDim, height: maxDim, withoutEnlargement: true, fit: "inside" })
             .webp({ quality: opts.hq ? 95 : 90, effort: 3 })
             .toFile(filePath);

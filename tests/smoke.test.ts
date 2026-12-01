@@ -9,7 +9,7 @@ describe("smoke", () => {
 
     it("imports a TypeScript module via the ~/ alias", async () => {
         const { DEFAULT_FILTER_CONFIG } = await import("../app/utils/filters");
-        expect(DEFAULT_FILTER_CONFIG.sizes).toContain("M");
+        expect(DEFAULT_FILTER_CONFIG.sizes).toContain("S-M");
         expect(DEFAULT_FILTER_CONFIG.priceRanges.length).toBeGreaterThan(0);
     });
 });

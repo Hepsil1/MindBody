@@ -152,8 +152,12 @@
 .form-group {
     margin-bottom: 20px;
 }
-.form-label {
+.form-label,
+/* the storefront stylesheet sets `.form-group label` to dark grey (#374151) at
+   higher specificity — unreadable on the dark admin card */
+.admin-wrapper .form-group label.form-label {
     display: block;
+    font-family: inherit;
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -259,7 +263,8 @@
 /* Image Grid */
 .image-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    /* three narrow columns made the «★ Обкладинка» chip run under the delete button */
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 12px;
 }
 .image-item {

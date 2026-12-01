@@ -69,6 +69,8 @@ export default [
     route("admin/customers/export", "routes/admin/customers/export.tsx"),
     // Cmd+K palette backend — bare-JSON resource route (admin-guarded).
     route("admin/api/search", "routes/admin/api.search.tsx"),
+    // Product-form photo upload — bare-JSON resource route (admin-guarded).
+    route("admin/api/upload", "routes/admin/api.upload.tsx"),
 
     // Admin Panel Routes
     layout("routes/admin/_layout.tsx", [

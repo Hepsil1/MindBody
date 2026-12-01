@@ -74,8 +74,16 @@ export async function generateUploadVariants(
                 .toFile(`${base}.avif`),
         ];
 
+        // Widths at or above the photo's own width are copies of the master,
+        // made after the encodes below. They must exist: srcset lists every
+        // width, and a missing file is a broken image on retina screens
+        // (a 1600px-wide photo has no -1600w otherwise).
+        const copyWidths: number[] = [];
         for (const w of WIDTHS) {
-            if (w >= naturalWidth) continue;
+            if (w >= naturalWidth) {
+                copyWidths.push(w);
+                continue;
+            }
             tasks.push(
                 sharp(absWebpPath)
                     .resize({ width: w, withoutEnlargement: true })
@@ -89,6 +97,12 @@ export async function generateUploadVariants(
         }
 
         await Promise.all(tasks);
+        await Promise.all(
+            copyWidths.flatMap((w) => [
+                fsp.copyFile(absWebpPath, `${base}-${w}w.webp`),
+                fsp.copyFile(`${base}.avif`, `${base}-${w}w.avif`),
+            ]),
+        );
 
         await appendLqip(absWebpPath, publicUrl);
         console.log(`✅ Variants generated for ${publicUrl}`);
