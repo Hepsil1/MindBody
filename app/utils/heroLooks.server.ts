@@ -557,19 +557,18 @@ export async function getHeroLooks(opts: { includeReview?: boolean } = {}): Prom
         for (const cfg of LOOKS) {
             if (!includeReview && isReviewLook(cfg.slug)) continue;
             const row = bySlug.get(cfg.slug) || wingsFallback;
-            if (!row || !row.slug) continue;
 
-            const allColors = parseJson<string[]>(row.colors, []);
+            const allColors = row ? parseJson<string[]>(row.colors, []) : [];
             // Put the photo color first in the swatches
             const sortedColors = [cfg.photoColor, ...allColors.filter((c) => c !== cfg.photoColor)];
 
             results.push({
                 slug: cfg.slug,
-                name: row.name || "Комбінезон Wings",
+                name: row?.name || cfg.shortTitle || "Комбінезон Wings",
                 shortTitle: cfg.shortTitle,
                 kicker: cfg.kicker,
-                price: Number(row.price),
-                comparePrice: row.comparePrice ? Number(row.comparePrice) : null,
+                price: row ? Number(row.price) : 0,
+                comparePrice: row?.comparePrice ? Number(row.comparePrice) : null,
                 colors: sortedColors,
                 imageDesktop: cfg.imageDesktop,
                 imageMobile: cfg.imageMobile,
@@ -580,7 +579,7 @@ export async function getHeroLooks(opts: { includeReview?: boolean } = {}): Prom
                 studioBg: cfg.studioBg,
                 // Link to the product the data actually came from — a config slug
                 // that isn't a live product would otherwise produce a 404 CTA.
-                productSlug: row.slug,
+                productSlug: row?.slug || cfg.slug,
             });
         }
         return results;

@@ -27,7 +27,8 @@ import {
 import { useTaxonomy, useVocab } from "../../../utils/site-settings";
 import { loadActiveTaxonomy } from "../../../utils/taxonomy-config.server";
 import { slugify } from "../../../utils/slugify";
-import { getColorHex, getColorLabel } from "../../../utils/colors";
+import { COLOR_LABELS, getColorHex, getColorLabel } from "../../../utils/colors";
+import { SHOP_PAGE_OPTIONS } from "../../../utils/shop-pages";
 import { publishChecklist, publishBlockers } from "../../../utils/productQuality";
 import { fetchTranslationsMap, saveTranslations } from "../../../utils/translations.server";
 import productEditStyles from "../../../styles/admin-product-edit.css?url";
@@ -141,11 +142,15 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
             filterConfigs["global"] = parseAndMergeFilterConfig(null);
         }
 
-        // 2. Fetch ShopPages
+        // 2. Fetch ShopPages (with fallback to SHOP_PAGE_OPTIONS if ShopPage table is empty)
         const pagesResult = await prisma.shopPage.findMany({
             select: { slug: true, title: true },
         });
-        shopPages = pagesResult.map((p) => ({ slug: p.slug, title: p.title }));
+        const pageTitleBySlug = new Map(pagesResult.map((p) => [p.slug, p.title]));
+        shopPages = SHOP_PAGE_OPTIONS.map((opt) => ({
+            slug: opt.slug,
+            title: pageTitleBySlug.get(opt.slug) || opt.title,
+        }));
 
         // 3. Fetch Product if not new
         if (!isNew && params.id) {
@@ -1358,7 +1363,14 @@ export default function AdminProductEdit() {
                                 <label className="form-label">Доступні кольори (оберіть всі)</label>
                                 <div className="color-grid">
                                     {(() => {
-                                        const paletteColors = filterConfig?.colors ?? {};
+                                        const paletteColors: Record<string, string> = {
+                                            ...Object.fromEntries(
+                                                Object.entries(COLOR_LABELS).filter(
+                                                    ([k]) => k !== "grey",
+                                                ),
+                                            ),
+                                            ...(filterConfig?.colors ?? {}),
+                                        };
                                         const known = new Set(Object.keys(paletteColors));
                                         // UNION saved colors that aren't in this
                                         // page's palette so an off-palette saved
@@ -1386,9 +1398,7 @@ export default function AdminProductEdit() {
                                                     background:
                                                         key === "other"
                                                             ? "linear-gradient(45deg, #eee, #999)"
-                                                            : known.has(key)
-                                                              ? key
-                                                              : getColorHex(key),
+                                                            : getColorHex(key),
                                                 }}
                                                 title={label}
                                             >
@@ -1547,16 +1557,41 @@ export default function AdminProductEdit() {
                             ) : (
                                 <div
                                     style={{
-                                        padding: "30px",
-                                        textAlign: "center",
+                                        padding: "20px",
                                         background: "rgba(255,255,255,0.02)",
                                         borderRadius: "8px",
                                         marginTop: "16px",
-                                        fontSize: "14px",
+                                        fontSize: "13px",
                                         color: "var(--ad-text-muted)",
                                     }}
                                 >
-                                    Оберіть хоча б один колір та розмір, щоб налаштувати склад.
+                                    <p style={{ margin: "0 0 12px" }}>
+                                        Оберіть хоча б один колір та розмір для матриці варіантів,
+                                        або вкажіть загальний залишок для товару без варіантів:
+                                    </p>
+                                    <div className="form-group" style={{ marginBottom: 0 }}>
+                                        <label className="form-label">
+                                            Загальний залишок (шт.)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            className="form-input"
+                                            style={{ maxWidth: "160px" }}
+                                            value={formData.stock}
+                                            onChange={(e) =>
+                                                setFormData((p) => ({
+                                                    ...p,
+                                                    stock: String(
+                                                        Math.max(
+                                                            0,
+                                                            parseInt(e.target.value, 10) || 0,
+                                                        ),
+                                                    ),
+                                                }))
+                                            }
+                                        />
+                                    </div>
                                 </div>
                             )}
                         </div>
