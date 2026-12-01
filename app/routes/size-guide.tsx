@@ -164,37 +164,41 @@ export default function SizeGuide() {
                                 <thead>
                                     <tr>
                                         <th>{c.sizeHeader}</th>
-                                        <th>XS</th>
-                                        <th>S</th>
-                                        <th>M</th>
-                                        <th>L</th>
-                                        <th>XL</th>
+                                        <th>XXS-XS</th>
+                                        <th>XS-S</th>
+                                        <th>S-M</th>
+                                        <th>M-L</th>
+                                        <th>L-XL</th>
+                                        <th>XL-XXL</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr>
                                         <td className="sg-label">{c.bustRow}</td>
-                                        <td>80-84</td>
-                                        <td>84-88</td>
-                                        <td>88-92</td>
-                                        <td>92-96</td>
-                                        <td>96-100</td>
+                                        <td>76-82</td>
+                                        <td>82-88</td>
+                                        <td>88-94</td>
+                                        <td>94-100</td>
+                                        <td>100-106</td>
+                                        <td>106-112</td>
                                     </tr>
                                     <tr>
                                         <td className="sg-label">{c.waistRow}</td>
-                                        <td>60-64</td>
-                                        <td>64-68</td>
-                                        <td>68-72</td>
-                                        <td>72-76</td>
-                                        <td>76-80</td>
+                                        <td>56-62</td>
+                                        <td>62-68</td>
+                                        <td>68-74</td>
+                                        <td>74-80</td>
+                                        <td>80-86</td>
+                                        <td>86-92</td>
                                     </tr>
                                     <tr>
                                         <td className="sg-label">{c.hipsRow}</td>
-                                        <td>88-92</td>
-                                        <td>92-96</td>
-                                        <td>96-100</td>
-                                        <td>100-104</td>
-                                        <td>104-108</td>
+                                        <td>84-90</td>
+                                        <td>90-96</td>
+                                        <td>96-102</td>
+                                        <td>102-108</td>
+                                        <td>108-114</td>
+                                        <td>114-120</td>
                                     </tr>
                                 </tbody>
                             </table>

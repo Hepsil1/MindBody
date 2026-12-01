@@ -820,6 +820,7 @@ export default function AdminProductEdit() {
     const [uploadQueue, setUploadQueue] = useState<File[]>([]);
     const [uploadTotal, setUploadTotal] = useState(0);
     const uploadInFlight = useRef(false);
+    const uploadPrevData = useRef<unknown>(undefined);
     const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files ?? []);
         // Clear the input so the SAME files can be re-picked after an error.
@@ -830,8 +831,11 @@ export default function AdminProductEdit() {
         let heic = 0;
         let rejected = 0;
         for (const file of files) {
+            const isImage =
+                file.type.startsWith("image/") ||
+                (!file.type && /\.(jpe?g|png|webp|avif|gif|tiff?)$/i.test(file.name));
             if (/\.(heic|heif)$/i.test(file.name) || /hei[cf]/i.test(file.type)) heic++;
-            else if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) rejected++;
+            else if (!isImage || file.size > 15 * 1024 * 1024) rejected++;
             else accepted.push(file);
         }
         if (heic > 0) {
@@ -843,7 +847,7 @@ export default function AdminProductEdit() {
         }
         if (rejected > 0) {
             void import("sonner").then(({ toast }) =>
-                toast.error(`Пропущено ${rejected} файл(ів): не зображення або більше 10 МБ`),
+                toast.error(`Пропущено ${rejected} файл(ів): не зображення або більше 15 МБ`),
             );
         }
         if (accepted.length > 0) {
@@ -852,8 +856,19 @@ export default function AdminProductEdit() {
         }
     };
     useEffect(() => {
-        if (fetcher.state === "idle") uploadInFlight.current = false;
-    }, [fetcher.state]);
+        if (fetcher.state === "idle") {
+            if (
+                uploadInFlight.current &&
+                (fetcher.data === uploadPrevData.current ||
+                    (!fetcher.data?.imageUrl && !fetcher.data?.error))
+            ) {
+                void import("sonner").then(({ toast }) =>
+                    toast.error("Не вдалося завантажити фото (таймаут або помилка сервера)."),
+                );
+            }
+            uploadInFlight.current = false;
+        }
+    }, [fetcher.state, fetcher.data]);
     useEffect(() => {
         if (uploadInFlight.current || fetcher.state !== "idle") return;
         if (uploadQueue.length === 0) {
@@ -862,6 +877,7 @@ export default function AdminProductEdit() {
         }
         const [next, ...rest] = uploadQueue;
         uploadInFlight.current = true;
+        uploadPrevData.current = fetcher.data;
         setUploadQueue(rest);
         const fd = new FormData();
         fd.append("intent", "upload_image");

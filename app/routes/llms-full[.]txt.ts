@@ -34,14 +34,14 @@ export async function loader() {
     });
 
     const formatSizes = (raw: string | null) => {
-        if (!raw) return "XS, S, M, L";
+        if (!raw) return "XXS-XS, XS-S, S-M, M-L, L-XL, XL-XXL";
         try {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed)) return parsed.join(", ");
         } catch {
             return raw;
         }
-        return "XS, S, M, L";
+        return "XXS-XS, XS-S, S-M, M-L, L-XL, XL-XXL";
     };
 
     const formatColors = (raw: string | null) => {

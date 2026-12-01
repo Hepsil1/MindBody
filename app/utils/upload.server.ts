@@ -29,8 +29,8 @@ export async function uploadFile(
         const arrayBuffer = await file.arrayBuffer();
         const buffer = Buffer.from(arrayBuffer);
 
-        // Validate: max 10MB
-        if (buffer.length > 10 * 1024 * 1024) {
+        // Validate: max 15MB
+        if (buffer.length > 15 * 1024 * 1024) {
             console.error("❌ File too large:", (buffer.length / 1024 / 1024).toFixed(1), "MB");
             return null;
         }
@@ -57,11 +57,12 @@ export async function uploadFile(
         const filePath = path.join(uploadsDir, filename);
 
         // Re-encode to WebP — the persisted file is always a clean raster.
+        // 2400px for catalogue uploads covers Retina desktop (MASTER_WIDTH_DESCRIPTOR=2400)
+        // while keeping upload + variant generation under ~1-2s; hero/slides keep 3500px via opts.hq.
+        const maxDim = opts.hq ? 3500 : 2400;
         await sharp(buffer)
-            // Максимально возможное разрешение для 4K/Retina (3500px). Площадь до 12 Мегапикселей.
-            // Apple iOS безопасно рендерит WebP только до 16.7 Мегапикселей. Это сохраняет 100% визуального качества.
-            .resize({ width: 3500, height: 3500, withoutEnlargement: true, fit: "inside" })
-            .webp({ quality: 95, effort: 4 }) // Ultra-high HQ
+            .resize({ width: maxDim, height: maxDim, withoutEnlargement: true, fit: "inside" })
+            .webp({ quality: opts.hq ? 95 : 90, effort: 3 })
             .toFile(filePath);
 
         const publicUrl = `/uploads/${filename}`;
@@ -107,7 +108,7 @@ export async function uploadFileChecked(
         ? { status: "ok", path }
         : {
               status: "error",
-              reason: "Підтримуються лише зображення JPG, PNG, WebP, AVIF, GIF (до 10 МБ)",
+              reason: "Підтримуються лише зображення JPG, PNG, WebP, AVIF, GIF (до 15 МБ)",
           };
 }
 

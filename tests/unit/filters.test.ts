@@ -13,10 +13,15 @@ describe("DEFAULT_FILTER_CONFIG", () => {
         expect(DEFAULT_FILTER_CONFIG).toHaveProperty("priceRanges");
     });
 
-    it("sizes include the common S/M/L set", () => {
-        expect(DEFAULT_FILTER_CONFIG.sizes).toEqual(
-            expect.arrayContaining(["XS", "S", "M", "L", "XL"]),
-        );
+    it("sizes include the 6 adult paired sizes", () => {
+        expect(DEFAULT_FILTER_CONFIG.sizes).toEqual([
+            "XXS-XS",
+            "XS-S",
+            "S-M",
+            "M-L",
+            "L-XL",
+            "XL-XXL",
+        ]);
     });
 
     it("priceRanges have id/label/min/max shape", () => {

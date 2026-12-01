@@ -45,7 +45,7 @@ export const DEFAULT_FILTER_CONFIG: MergedFilterConfig = {
         red: "Червоний",
         other: "Інші",
     },
-    sizes: ["XS", "S", "M", "L", "XL"],
+    sizes: ["XXS-XS", "XS-S", "S-M", "M-L", "L-XL", "XL-XXL"],
     priceRanges: [
         { id: "low", label: "До 1000 ₴", min: 0, max: 1000 },
         { id: "mid", label: "1000 - 3000 ₴", min: 1000, max: 3000 },
