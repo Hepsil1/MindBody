@@ -1,0 +1,518 @@
+/* D–J — blocks from components/HomeConcepts.tsx on the A skeleton.
+   Desktop only; below 1025px the concept block is hidden and the page
+   keeps the current layout. Delete together with home-concepts.css. */
+.cxn {
+    display: block;
+    order: 0;
+    color: #1c1a17;
+}
+.cxn img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.cxn a {
+    color: inherit;
+    text-decoration: none;
+}
+.cxn-kicker {
+    margin: 0 0 18px;
+    font-family: "Manrope", sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: #6f6657;
+}
+.cxn-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 32px;
+    padding-top: 64px;
+    padding-bottom: 28px;
+}
+.cxn-head h2,
+.cxn-suit__info h2 {
+    margin: 0;
+    font-family: "Onest", sans-serif;
+    font-size: clamp(40px, 4.4vw, 68px);
+    font-weight: 300;
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+}
+.cxn-head h2 em,
+.cxn-suit__info h2 em {
+    font-family: "Spectral", serif;
+    font-style: italic;
+    font-weight: 400;
+    color: #2a5a5a;
+}
+.cxn-head p {
+    margin: 0;
+    font-family: "Manrope", sans-serif;
+    font-size: 14px;
+    color: #6f6657;
+}
+.cxn-link {
+    font-family: "Manrope", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-decoration: underline !important;
+    text-underline-offset: 6px;
+    text-decoration-thickness: 1px !important;
+}
+.cxn-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 0 34px;
+    border-radius: 100px;
+    background: #2a5a5a;
+    color: #fff !important;
+    font-family: "Manrope", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+.cxn-btn:hover {
+    background: #1f4444;
+}
+.cxn-sw {
+    display: inline-flex;
+    gap: 5px;
+}
+.cxn-sw i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+/* which stock blocks each concept keeps */
+.cx-e .collections-container,
+.cx-e .na,
+.cx-h .bw-unified-section,
+.cx-i .bw-unified-section,
+.cx-j .na {
+    display: none;
+}
+.cx-new .collections-container {
+    padding-top: 56px;
+}
+
+/* ── E · «Кампанія» ────────────────────────────────────────── */
+.cxn-camp__set {
+    margin-bottom: 56px;
+}
+.cxn-camp__hero {
+    position: relative;
+    display: block;
+    height: min(66vh, 640px);
+    overflow: hidden;
+    background: #e9e5df;
+}
+.cxn-camp__hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(18, 16, 20, 0.5), transparent 46%);
+}
+.cxn-camp__set.is-right .cxn-camp__hero::after {
+    background: linear-gradient(270deg, rgba(18, 16, 20, 0.5), transparent 46%);
+}
+.cxn-camp__copy {
+    position: absolute;
+    z-index: 1;
+    left: max(24px, calc((100vw - 1320px) / 2));
+    bottom: 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    color: #fff;
+}
+.cxn-camp__set.is-right .cxn-camp__copy {
+    left: auto;
+    right: max(24px, calc((100vw - 1320px) / 2));
+    align-items: flex-end;
+    text-align: right;
+}
+.cxn-camp__copy small {
+    font-family: "Manrope", sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    opacity: 0.85;
+}
+.cxn-camp__copy b {
+    font-family: "Onest", sans-serif;
+    font-size: clamp(64px, 8vw, 132px);
+    font-weight: 300;
+    line-height: 0.92;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+}
+.cxn-camp__copy i {
+    font-family: "Spectral", serif;
+    font-size: 24px;
+}
+.cxn-camp__copy u {
+    margin-top: 10px;
+    font-family: "Manrope", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-underline-offset: 6px;
+}
+.cxn-camp__row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    padding-top: 28px;
+}
+.cxn-camp__rest {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    padding-bottom: 24px;
+}
+.cxn-camp__mini {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 20px;
+    align-content: center;
+    border-top: 1px solid rgba(17, 17, 17, 0.8);
+    padding-top: 16px;
+}
+.cxn-camp__mini img {
+    grid-row: 1 / 3;
+    aspect-ratio: 1;
+    border-radius: 4px;
+}
+.cxn-camp__mini b {
+    align-self: end;
+    font-family: "Onest", sans-serif;
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+}
+.cxn-camp__mini i {
+    font-family: "Manrope", sans-serif;
+    font-style: normal;
+    font-size: 13px;
+    color: #6f6657;
+}
+
+/* ── G · «Колір» ───────────────────────────────────────────── */
+.cxn-col__strip {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+}
+.cxn-col__tile {
+    display: flex;
+    flex-direction: column;
+    background: #e9e5df;
+}
+.cxn-col__tile img {
+    aspect-ratio: 3 / 5;
+    height: auto;
+    object-position: 50% 12%;
+}
+.cxn-col__bar {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 18px 20px 20px;
+}
+.cxn-col__bar b {
+    font-family: "Spectral", serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 28px;
+    line-height: 1;
+}
+.cxn-col__bar i {
+    font-family: "Manrope", sans-serif;
+    font-style: normal;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    opacity: 0.85;
+}
+
+/* ── H · «Комбінезон» ──────────────────────────────────────── */
+.cxn-suit {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.62fr) minmax(0, 1.15fr);
+    gap: 24px 28px;
+    align-items: start;
+    padding-top: 72px;
+    padding-bottom: 32px;
+}
+.cxn-suit__a,
+.cxn-suit__b {
+    display: block;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #e9e5df;
+    aspect-ratio: 3 / 4;
+}
+.cxn-suit__b {
+    margin-top: 96px;
+}
+.cxn-suit__info {
+    padding-left: 28px;
+}
+.cxn-suit__info h2 {
+    font-size: clamp(36px, 3.6vw, 56px);
+    margin-bottom: 22px;
+}
+.cxn-suit__name {
+    margin: 0 0 16px;
+    font-family: "Manrope", sans-serif;
+    font-size: 16px;
+}
+.cxn-suit__name b {
+    font-variant-numeric: tabular-nums;
+}
+.cxn-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 26px;
+}
+.cxn-chips a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px 7px 8px;
+    border: 1px solid rgba(17, 17, 17, 0.16);
+    border-radius: 100px;
+    font-family: "Manrope", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+}
+.cxn-chips a:hover {
+    border-color: #111;
+}
+.cxn-chips i {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+.cxn-suit__spec {
+    margin: 0 0 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 28px;
+}
+.cxn-suit__spec > div {
+    border-top: 1px solid rgba(17, 17, 17, 0.8);
+    padding: 12px 0 18px;
+}
+.cxn-suit__spec dt {
+    font-family: "Onest", sans-serif;
+    font-size: 17px;
+    margin-bottom: 4px;
+}
+.cxn-suit__spec dt span {
+    font-family: "Spectral", serif;
+    font-style: italic;
+    font-size: 14px;
+    color: #2a5a5a;
+    margin-right: 10px;
+}
+.cxn-suit__spec dd {
+    margin: 0;
+    font-family: "Manrope", sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #6f6657;
+}
+.cxn-suit__proof {
+    display: flex;
+    gap: 36px;
+    margin-bottom: 28px;
+}
+.cxn-suit__proof span {
+    display: grid;
+    gap: 4px;
+    font-family: "Manrope", sans-serif;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #6f6657;
+}
+.cxn-suit__proof b {
+    font-family: "Spectral", serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 38px;
+    line-height: 1;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #111;
+}
+.cxn-suit__cta {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+}
+
+/* ── I · «Кадр» ────────────────────────────────────────────── */
+.cxn-look {
+    padding-bottom: 24px;
+}
+.cxn-look__set {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 72px;
+    align-items: center;
+    margin-bottom: 72px;
+}
+.cxn-look__set.is-flip .cxn-look__shot {
+    order: 2;
+}
+.cxn-look__shot {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 5;
+    max-height: 820px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #e9e5df;
+}
+.cxn-look__shot img {
+    object-position: 50% 12%;
+}
+.cxn-look__shot span {
+    position: absolute;
+    left: 18px;
+    top: 16px;
+    padding: 6px 12px;
+    background: rgba(255, 255, 255, 0.92);
+    border-radius: 2px;
+    font-family: "Manrope", sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+.cxn-look__panel h3 {
+    margin: 0 0 10px;
+    font-family: "Onest", sans-serif;
+    font-size: clamp(30px, 3vw, 46px);
+    font-weight: 300;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+}
+.cxn-look__price {
+    margin: 0 0 18px;
+    font-family: "Manrope", sans-serif;
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+}
+.cxn-look__thumbs {
+    display: grid;
+    grid-template-columns: repeat(3, 130px);
+    gap: 12px;
+    margin-bottom: 28px;
+}
+.cxn-look__thumbs img {
+    aspect-ratio: 3 / 4;
+    border-radius: 3px;
+    object-position: 50% 12%;
+}
+
+/* ── J · «Для неї · для доньки» ────────────────────────────── */
+.cxn-duo__pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+}
+.cxn-duo__half {
+    position: relative;
+    display: block;
+    height: min(66vh, 660px);
+    overflow: hidden;
+    background: #e9e5df;
+}
+.cxn-duo__half::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 52%, rgba(18, 16, 20, 0.55));
+}
+.cxn-duo__cap {
+    position: absolute;
+    z-index: 1;
+    left: 40px;
+    bottom: 40px;
+    display: grid;
+    gap: 10px;
+    color: #fff;
+}
+.cxn-duo__cap b {
+    font-family: "Spectral", serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: clamp(48px, 5.2vw, 84px);
+    line-height: 0.95;
+}
+.cxn-duo__cap i {
+    font-family: "Manrope", sans-serif;
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+.cxn-duo__shelf {
+    padding-top: 44px;
+    padding-bottom: 24px;
+}
+.cxn-duo__tabs {
+    display: flex;
+    align-items: baseline;
+    gap: 34px;
+    border-bottom: 1px solid rgba(17, 17, 17, 0.14);
+    margin-bottom: 28px;
+}
+.cxn-duo__tabs button {
+    border: 0;
+    background: none;
+    cursor: pointer;
+    padding: 0 0 14px;
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
+    font-family: "Onest", sans-serif;
+    font-size: 30px;
+    font-weight: 300;
+    letter-spacing: -0.02em;
+    color: #b0a99f;
+}
+.cxn-duo__tabs button.is-on {
+    color: #111;
+    border-bottom-color: #2a5a5a;
+}
+.cxn-duo__tabs .cxn-link {
+    margin-left: auto;
+}
+.cxn-duo__row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+}

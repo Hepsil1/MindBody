@@ -1,5 +1,5 @@
 import type { Route } from "./+types/home";
-import { useLoaderData } from "react-router";
+import { useLoaderData, useSearchParams } from "react-router";
 import { useEffect, useState, useRef, useCallback, Fragment } from "react";
 import SingleLookHero from "../components/SingleLookHero";
 import { getHeroLooks } from "../utils/heroLooks.server";
@@ -8,13 +8,19 @@ import { EditorAffordance } from "../components/EditorAffordance";
 import { useSiteSettings, type SiteSettings } from "../utils/site-settings";
 import ProductCard from "../components/ProductCard";
 import BrandStories from "../components/BrandStories";
+import HomeConcepts from "../components/HomeConcepts";
 import { prisma } from "../db.server";
 import { cachedFetch } from "../utils/cache.server";
 import { collectFamilySwatches } from "../utils/shopProducts.server";
 import { readIgCache, checkImageVariantsExist } from "../services/instagram.server";
 import { IG_FALLBACK_CACHE } from "../data/ig-fallback";
+import DEMO_ROWS from "../data/concept-demo-products.json";
 import { buildWebpSrcset, buildAvifSrcset } from "../utils/responsive-image";
 import "../styles/home.css";
+import "../styles/home-concepts.css";
+import "../styles/home-concepts-new.css";
+import "../styles/home-concepts-mobile.css";
+import "../styles/home-concepts-grace.css";
 import { DEFAULT_SITE_URL } from "../utils/site-url";
 import { useI18n, getT, LLink, useMoney } from "../i18n";
 import { localeFromParam, localeFromParamSafe, OG_LOCALE, localizePath } from "../i18n/config";
@@ -127,9 +133,11 @@ interface HomeProductCard {
     sale_price: number | undefined;
     discount_percent: number;
     is_stock: boolean;
+    /** shop page the product lives on (yoga / sport / kids / casual) */
+    shopPage?: string;
 }
 
-export function meta({ data, params }: Route.MetaArgs) {
+export function meta({ data, params, location }: Route.MetaArgs) {
     const siteUrl = data?.siteUrl || DEFAULT_SITE_URL;
     const locale = localeFromParamSafe(params.lang);
     const t = getT(locale);
@@ -167,7 +175,11 @@ export function meta({ data, params }: Route.MetaArgs) {
           ]
         : [];
 
+    // Concept previews are for the owner and the client, not for search engines.
+    const isPreview = new URLSearchParams(location.search).has("concept");
+
     return [
+        ...(isPreview ? [{ name: "robots", content: "noindex, nofollow" }] : []),
         { title: t("MIND BODY — Спортивний одяг для йоги та активного життя") },
         {
             name: "description",
@@ -285,7 +297,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         const CACHE_TTL = 60_000;
 
         // Queries run in parallel with 60s in-memory cache
-        const [looks, categoriesFromDb, rawProducts, rawLooks] = await Promise.all([
+        // Concept previews (?concept=…) only: the extra catalogue query and the
+        // demo fallback below never run for ordinary visitors.
+        const wantsConcept = new URL(request.url).searchParams.has("concept");
+        const [looks, categoriesFromDb, liveProducts, liveLooks, liveAll] = await Promise.all([
             getHeroLooks(),
             cachedFetch("home:categories", CACHE_TTL, () =>
                 prisma.category.findMany({
@@ -344,10 +359,52 @@ export async function loader({ request, params }: Route.LoaderArgs) {
                     },
                 }),
             ),
+            // concept previews: the whole (small) active catalogue
+            wantsConcept
+                ? cachedFetch("home:all:v1", CACHE_TTL, () =>
+                      prisma.product.findMany({
+                          where: { status: "active", showInCatalog: true },
+                          orderBy: { createdAt: "desc" },
+                          take: 60,
+                          select: {
+                              id: true,
+                              slug: true,
+                              name: true,
+                              price: true,
+                              comparePrice: true,
+                              category: true,
+                              images: true,
+                              colors: true,
+                              colorImages: true,
+                              familyId: true,
+                              inventory: true,
+                              shopPageSlug: true,
+                              createdAt: true,
+                          },
+                      }),
+                  )
+                : Promise.resolve([] as never[]),
         ]);
 
+        // While the live catalogue is empty (the owner is about to load real
+        // products) the concept previews show a frozen copy of the earlier
+        // catalogue, so the client can judge them with real photos and prices.
+        // Ordinary visitors never reach this branch.
+        const demoCatalog = wantsConcept && liveAll.length === 0 && liveProducts.length === 0;
+        const demoRows = DEMO_ROWS as unknown as typeof liveAll;
+        const homeLookSlugs = new Set(HOME_LOOKS.map((l) => l.productSlug));
+        const rawProducts = demoCatalog ? demoRows.slice(0, 12) : liveProducts;
+        const rawLooks = demoCatalog
+            ? demoRows.filter((r) => r.slug && homeLookSlugs.has(r.slug))
+            : liveLooks;
+        const rawAll = demoCatalog ? demoRows : liveAll;
+
         const familyIds = Array.from(
-            new Set([...rawProducts, ...(rawLooks || [])].map((p) => p.familyId).filter(Boolean)),
+            new Set(
+                [...rawProducts, ...(rawLooks || []), ...(rawAll || [])]
+                    .map((p) => p.familyId)
+                    .filter(Boolean),
+            ),
         ) as string[];
         const { colorsByFamily, colorImagesByFamily } = await collectFamilySwatches(familyIds);
 
@@ -407,6 +464,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
                 slug: p.slug ?? undefined,
                 name: p.name,
                 category: p.category ?? p.shopPageSlug ?? undefined,
+                shopPage: p.shopPageSlug ?? undefined,
                 price: isSale ? comparePrice : price, // comparePrice is the "original" price
                 image: imgs[0] || "/brand-sun.png",
                 image2: imgs[1] || null,
@@ -486,7 +544,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         ];
 
         // en/ru: translated DB content (fresh objects — cached arrays stay uk).
-        const [categories, newProducts, lookProducts] = await Promise.all([
+        const [categories, newProducts, lookProducts, allProducts] = await Promise.all([
             localizeEntities(
                 "Category",
                 categoriesFromDb.length > 0 ? categoriesFromDb : FALLBACK_CATEGORIES,
@@ -495,6 +553,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             ),
             localizeEntities("Product", rawProducts.map(mapProduct), locale, ["name"]),
             localizeEntities("Product", (rawLooks || []).map(mapProduct), locale, ["name"]),
+            localizeEntities("Product", (rawAll || []).map(mapProduct), locale, ["name"]),
         ]);
 
         // Instagram: read the local cache written by the background scraper.
@@ -527,6 +586,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             categories,
             newProducts,
             lookProducts,
+            allProducts,
+            demoCatalog,
             instagramData,
             siteUrl: process.env.SITE_URL || DEFAULT_SITE_URL,
         };
@@ -537,6 +598,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             categories: [] as HomeCategoryCard[],
             newProducts: [] as HomeProductCard[],
             lookProducts: [] as HomeProductCard[],
+            allProducts: [] as HomeProductCard[],
+            demoCatalog: false,
             instagramData: null as InstagramData | null,
         };
     }
@@ -621,13 +684,78 @@ const FEATURE_ICONS = [
 ];
 
 export default function Home() {
-    const { looks, categories, newProducts, lookProducts, instagramData } =
-        useLoaderData<typeof loader>();
+    const {
+        looks,
+        categories,
+        newProducts,
+        lookProducts,
+        allProducts,
+        demoCatalog,
+        instagramData,
+    } = useLoaderData<typeof loader>();
     const { t, lp } = useI18n();
     const money = useMoney();
     // Same buttery Lenis smooth-scroll the /about page uses (owner request).
     // Owner-editable home content (admin → Редактор сайту → Налаштування).
     const { homeFeatures, homeBrandWorld }: SiteSettings = useSiteSettings();
+    // Concept preview (?concept=a|b|c) - three compositions for the owner to
+    // compare. Without the param the page renders exactly as before.
+    const [sp, setSp] = useSearchParams();
+    const cRaw = (sp.get("concept") || "").toLowerCase();
+    const concept = /^[abeghij]$/.test(cRaw) ? cRaw : "";
+    // D–J are built from their own blocks (HomeConcepts) on the A skeleton
+    const cxNew = /^[eghij]$/.test(concept);
+    const SERVICE = [
+        "Оплата при отриманні",
+        "Обмін і повернення 14 днів",
+        "Доставка Новою Поштою",
+        "Допоможемо з розміром",
+    ];
+    // Preview switcher: shown whenever the URL carries ?concept (0 = today's
+    // page). Click or use the left / right arrow keys; scroll position stays.
+    const CONCEPTS: Array<[string, string]> = [
+        ["0", "Як зараз"],
+        ["h", "Комбінезон"],
+        ["e", "Кампанія"],
+        ["g", "Колір"],
+        ["i", "Крупним планом"],
+        ["j", "Для неї · для доньки"],
+        ["a", "Вітрина"],
+        ["b", "Журнал"],
+    ];
+    const showSwitch = sp.has("concept");
+    const current = concept || "0";
+    const goConcept = useCallback(
+        (c: string) => setSp({ concept: c }, { replace: true, preventScrollReset: true }),
+        [setSp],
+    );
+    useEffect(() => {
+        if (!showSwitch) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            const tag = (e.target as HTMLElement | null)?.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA") return;
+            const i = CONCEPTS.findIndex(([c]) => c === current);
+            const n = CONCEPTS.length;
+            goConcept(CONCEPTS[(i + (e.key === "ArrowRight" ? 1 : n - 1)) % n][0]);
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+        // CONCEPTS is a constant list
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [showSwitch, current, goConcept]);
+    const svcLine = (pos: string) =>
+        concept ? (
+            <section className={`svc-line svc-line--${pos}`} aria-label={t("Переваги бренду")}>
+                <ul className="svc-line__list">
+                    {SERVICE.map((x) => (
+                        <li className="svc-line__item" key={x}>
+                            {t(x)}
+                        </li>
+                    ))}
+                </ul>
+            </section>
+        ) : null;
     const igUsername = instagramData?.username || "mindbody_sportwear";
     const igProfilePic = instagramData?.profilePictureUrl || "/logo-sun.png";
     const igFollowers = instagramData?.followersCountDisplay ?? t("70,7 тис.");
@@ -965,7 +1093,23 @@ export default function Home() {
     }, []);
 
     return (
-        <main>
+        <main
+            className={concept ? `cx cx-${cxNew ? "a cx-new cx-" + concept : concept}` : undefined}
+            onClickCapture={
+                demoCatalog
+                    ? (e) => {
+                          // Demo catalogue: product pages don't exist yet, so a
+                          // product link stays on the page instead of opening a 404.
+                          const a = (e.target as HTMLElement).closest("a");
+                          const href = a?.getAttribute("href") ?? "";
+                          if (/^(\/(en|ru))?\/(p|product)\//.test(href)) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                          }
+                      }
+                    : undefined
+            }
+        >
             {/* Accessible H1 — visually hidden because the hero wordmark
                 is a logo image, not text. WCAG 1.3.1 / Lighthouse
                 heading-order: every page needs a single H1. */}
@@ -986,34 +1130,48 @@ export default function Home() {
             </EditorAffordance>
             {/* Premium Features Bar — texts owner-editable (home_features);
                 the 4 icons are fixed in code, matched to items by index. */}
-            <EditorAffordance
-                label="Редагувати переваги"
-                message={{ type: "OPEN_SETTINGS_SECTION", section: "features" }}
-            >
-                <section className="premium-features-bar" aria-labelledby="features-heading">
-                    <h2 id="features-heading" className="visually-hidden">
-                        {t("Переваги бренду")}
-                    </h2>
-                    <div className="container" style={{ maxWidth: "1440px" }}>
-                        <div className="features-bar__grid">
-                            {homeFeatures.items.map((item, i) => (
-                                <div className="feature-item group" key={i}>
-                                    <div className="feature-item__icon-wrapper">
-                                        {FEATURE_ICONS[i]}
+            {concept ? (
+                svcLine("top")
+            ) : (
+                <EditorAffordance
+                    label="Редагувати переваги"
+                    message={{ type: "OPEN_SETTINGS_SECTION", section: "features" }}
+                >
+                    <section className="premium-features-bar" aria-labelledby="features-heading">
+                        <h2 id="features-heading" className="visually-hidden">
+                            {t("Переваги бренду")}
+                        </h2>
+                        <div className="container" style={{ maxWidth: "1440px" }}>
+                            <div className="features-bar__grid">
+                                {homeFeatures.items.map((item, i) => (
+                                    <div className="feature-item group" key={i}>
+                                        <div className="feature-item__icon-wrapper">
+                                            {FEATURE_ICONS[i]}
+                                        </div>
+                                        <div className="feature-item__text">
+                                            <h3 className="feature-item__title">{t(item.title)}</h3>
+                                            <p className="feature-item__desc">{t(item.desc)}</p>
+                                        </div>
                                     </div>
-                                    <div className="feature-item__text">
-                                        <h3 className="feature-item__title">{t(item.title)}</h3>
-                                        <p className="feature-item__desc">{t(item.desc)}</p>
-                                    </div>
-                                </div>
-                            ))}
+                                ))}
+                            </div>
                         </div>
-                    </div>
-                </section>
-            </EditorAffordance>
+                    </section>
+                </EditorAffordance>
+            )}
 
             {/* Unified Collections Group (Categories + New Arrivals) */}
             <section className="section shop-collections-group">
+                {cxNew && (
+                    <HomeConcepts
+                        concept={concept}
+                        categories={categories}
+                        products={allProducts}
+                        looks={[{ product: allProducts.find((p) => p.slug === looks[0]?.slug) }]}
+                        features={homeBrandWorld.items}
+                        igFollowers={igFollowers}
+                    />
+                )}
                 {/* Sub-section: Categories */}
                 <div className="container collections-container" id="shop">
                     <div className="section__header section__header--center collections-header">
@@ -1065,7 +1223,13 @@ export default function Home() {
                             <span suppressHydrationWarning>{new Date().getFullYear()}</span>
                         </p>
                         <h2 className="na__title" id="na-title">
-                            {t("Нові надходження")}
+                            {concept ? (
+                                <>
+                                    {t("Нові")} <em className="cx-accent">{t("надходження")}</em>
+                                </>
+                            ) : (
+                                t("Нові надходження")
+                            )}
                         </h2>
                         <p className="na__lead">{t("Сезонні новинки з усіх колекцій")}</p>
                         <p className="na__count" aria-live="polite">
@@ -1141,6 +1305,12 @@ export default function Home() {
                 </section>
                 <section className="bw-unified-section bw-v3" id="about">
                     <div className="container">
+                        {concept === "b" && (
+                            <p className="cx-quote">
+                                {t("Подаруй собі")} <em>{t("комфорт")}</em>{" "}
+                                {t("— і ти подаруєш собі крила")}
+                            </p>
+                        )}
                         <div className="bw-v3-layout">
                             {/* Left: The Manifesto & Zen Ripple Logo */}
                             <div className="bw-v3-manifesto">
@@ -1452,6 +1622,26 @@ export default function Home() {
                         </div>
 
                         <div className="ig-hyper__centerpiece">
+                            {concept === "b" && (
+                                <div className="cx-ig cx-ig--notes" aria-hidden="true">
+                                    <span className="cx-ig__note cx-ig__note--1">
+                                        <b>{igFollowers}</b>
+                                        {t("підписників")}
+                                    </span>
+                                    <span className="cx-ig__note cx-ig__note--2">
+                                        <b>{igPostsCount}</b>
+                                        {t("публікацій")}
+                                    </span>
+                                    <span className="cx-ig__note cx-ig__note--3">
+                                        <b>{t("2 год")}</b>
+                                        {t("стрічка оновлюється")}
+                                    </span>
+                                    <span className="cx-ig__note cx-ig__note--4">
+                                        <b>Live</b>
+                                        {t("справжній профіль")}
+                                    </span>
+                                </div>
+                            )}
                             {/* The majestic iPhone mockup */}
                             <div className="ig-premium__phone-wrap">
                                 <div className="ig-premium__phone-glow" />
@@ -2035,7 +2225,30 @@ export default function Home() {
                     </div>
                     <div className="ig-hyper__grain" aria-hidden="true" />
                 </div>
+                {svcLine("bottom")}
             </section>
+            {showSwitch && demoCatalog && (
+                <p className="cx-demo-note">
+                    Демо: фото й ціни з попереднього асортименту. Сторінки товарів відкриються, коли
+                    власниця завантажить товари.
+                </p>
+            )}
+            {showSwitch && (
+                <nav className="cx-switch" aria-label="Концепції">
+                    {CONCEPTS.map(([c, name]) => (
+                        <button
+                            type="button"
+                            key={c}
+                            className={c === current ? "is-on" : ""}
+                            aria-pressed={c === current}
+                            onClick={() => goConcept(c)}
+                        >
+                            <b>{c === "0" ? "0" : c.toUpperCase()}</b>
+                            <span>{name}</span>
+                        </button>
+                    ))}
+                </nav>
+            )}
         </main>
     );
 }

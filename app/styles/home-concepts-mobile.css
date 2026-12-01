@@ -1,0 +1,321 @@
+/* Phones and tablets (<=1024px) for the concept previews. */
+.cxn picture {
+    display: contents;
+}
+@media (max-width: 1024px) {
+    /* A / B and the new ones reorder the same four stock blocks */
+    .cx .shop-collections-group {
+        display: flex;
+        flex-direction: column;
+    }
+    .cx .shop-collections-group > * {
+        width: 100%;
+    }
+    .cx .ig-hyper {
+        order: 8;
+    }
+    .cx .svc-line--bottom {
+        order: 9;
+    }
+    .cx-a .na {
+        order: 1;
+    }
+    .cx-a .collections-container {
+        order: 2;
+    }
+    .cx-a .bw-unified-section {
+        order: 3;
+    }
+    .cx-b .collections-container {
+        order: 1;
+    }
+    .cx-b .na {
+        order: 2;
+    }
+    .cx-b .bw-unified-section {
+        order: 3;
+    }
+    .cx-new .collections-container {
+        padding-top: 36px;
+    }
+
+    .cxn-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding-top: 40px;
+        padding-bottom: 18px;
+    }
+    .cxn-head h2,
+    .cxn-suit__info h2 {
+        font-size: clamp(30px, 8.4vw, 44px);
+    }
+    .cxn-btn {
+        width: 100%;
+    }
+
+    /* one swipe row instead of a 4-up grid */
+    .cxn-camp__row,
+    .cxn-duo__row {
+        display: flex;
+        gap: 12px;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+        padding-bottom: 4px;
+    }
+    .cxn-camp__row::-webkit-scrollbar,
+    .cxn-duo__row::-webkit-scrollbar,
+    .cxn-col__strip::-webkit-scrollbar {
+        display: none;
+    }
+    .cxn-camp__row > *,
+    .cxn-duo__row > * {
+        flex: 0 0 58%;
+        scroll-snap-align: start;
+        min-width: 0;
+    }
+
+    /* E */
+    .cxn-camp__set {
+        margin-bottom: 44px;
+    }
+    .cxn-camp__hero {
+        height: min(64vh, 520px);
+    }
+    .cxn-camp__hero::after,
+    .cxn-camp__set.is-right .cxn-camp__hero::after {
+        background: linear-gradient(180deg, transparent 45%, rgba(18, 16, 20, 0.6));
+    }
+    .cxn-camp__copy,
+    .cxn-camp__set.is-right .cxn-camp__copy {
+        left: 20px;
+        right: 20px;
+        bottom: 24px;
+        align-items: flex-start;
+        text-align: left;
+        gap: 6px;
+    }
+    .cxn-camp__copy b {
+        font-size: clamp(48px, 15vw, 76px);
+    }
+    .cxn-camp__copy i {
+        font-size: 19px;
+    }
+    .cxn-camp__row {
+        padding-top: 16px;
+    }
+    .cxn-camp__rest {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .cxn-camp__mini {
+        grid-template-columns: 84px minmax(0, 1fr);
+    }
+
+    /* G */
+    .cxn-col__strip {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+    }
+    .cxn-col__tile {
+        flex: 0 0 46%;
+        scroll-snap-align: start;
+    }
+    .cxn-col__bar {
+        padding: 12px 14px 14px;
+    }
+    .cxn-col__bar b {
+        font-size: 21px;
+    }
+
+    /* H */
+    .cxn-suit {
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+        gap: 10px;
+        padding-top: 36px;
+    }
+    .cxn-suit__b {
+        margin-top: 48px;
+    }
+    .cxn-suit__info {
+        grid-column: 1 / -1;
+        padding: 20px 0 0;
+    }
+    .cxn-suit__spec {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .cxn-suit__proof {
+        gap: 22px;
+    }
+    .cxn-suit__proof b {
+        font-size: 30px;
+    }
+    .cxn-suit__cta {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 18px;
+        text-align: center;
+    }
+
+    /* I */
+    .cxn-look__set {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+        margin-bottom: 48px;
+    }
+    .cxn-look__set.is-flip .cxn-look__shot {
+        order: 0;
+    }
+    .cxn-look__thumbs {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* J */
+    .cxn-duo__half {
+        height: min(58vh, 460px);
+    }
+    .cxn-duo__cap {
+        left: 14px;
+        right: 10px;
+        bottom: 16px;
+        gap: 6px;
+    }
+    .cxn-duo__cap b {
+        font-size: clamp(28px, 8.4vw, 44px);
+    }
+    .cxn-duo__cap i {
+        font-size: 10px;
+        letter-spacing: 0.1em;
+    }
+    .cxn-duo__shelf {
+        padding-top: 26px;
+    }
+    .cxn-duo__tabs {
+        gap: 20px;
+        flex-wrap: wrap;
+    }
+    .cxn-duo__tabs button {
+        font-size: 22px;
+        padding-bottom: 10px;
+    }
+    .cxn-duo__tabs .cxn-link {
+        margin: 0 0 12px;
+        width: 100%;
+        order: 3;
+    }
+}
+
+/* thumbnails start from the left; the picture wrapper adds no grid cells */
+.cxn-look__thumbs {
+    justify-content: start;
+}
+.cxn-look__thumbs source {
+    display: none;
+}
+@media (max-width: 1024px) {
+    .cxn-look__thumbs {
+        grid-template-columns: repeat(3, minmax(0, 96px));
+    }
+    .cxn-camp__mini b {
+        font-size: 22px;
+    }
+    .cxn-camp__mini i {
+        grid-column: 2;
+    }
+}
+
+/* preview switcher (only with ?concept in the URL) */
+.cx-switch {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    z-index: 9000;
+    display: flex;
+    gap: 4px;
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    padding: 5px;
+    border-radius: 100px;
+    background: rgba(20, 20, 22, 0.92);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    scrollbar-width: none;
+}
+.cx-switch button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px 7px 7px;
+    border: 0;
+    border-radius: 100px;
+    background: transparent;
+    color: #d8d5cf;
+    cursor: pointer;
+    font-family: "Manrope", sans-serif;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.cx-switch button b {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: 12px;
+}
+.cx-switch button:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+.cx-switch button.is-on {
+    background: #fff;
+    color: #111;
+}
+.cx-switch button.is-on b {
+    background: #2a5a5a;
+    color: #fff;
+}
+@media (max-width: 768px) {
+    .cx-switch button span {
+        display: none;
+    }
+    .cx-switch button {
+        padding: 5px;
+    }
+    .cx-switch button.is-on span {
+        display: inline;
+        padding-right: 8px;
+    }
+}
+
+/* demo-catalogue note above the switcher */
+.cx-demo-note {
+    position: fixed;
+    left: 50%;
+    bottom: 70px;
+    transform: translateX(-50%);
+    z-index: 9000;
+    max-width: min(560px, calc(100vw - 24px));
+    margin: 0;
+    padding: 7px 14px;
+    border-radius: 100px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+    color: #4a443c;
+    font:
+        500 12px/1.35 "Manrope",
+        sans-serif;
+    text-align: center;
+}
+@media (max-width: 768px) {
+    .cx-demo-note {
+        font-size: 11px;
+        border-radius: 14px;
+        bottom: 64px;
+    }
+}
