@@ -18,3 +18,13 @@ playwright-report
 graphify-out
 caddy.exe
 *.log
+
+# Hero working files: referenced only by the manual Python/Node tooling in
+# scripts/ (never by the app or its CSS), ~90 MB that would otherwise be copied
+# into the image three times per build. They stay in git. public/hero/lab and
+# public/hero/masters ARE used at runtime (/hero-lab, /hero-gallery) — keep.
+public/hero/cutouts
+public/hero/cutouts_v2
+public/hero/telegram_expanded
+public/hero/light_bgs
+public/hero/master_v*.png
