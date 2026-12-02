@@ -1022,6 +1022,26 @@ export default function Home() {
         return () => io.disconnect();
     }, []);
 
+    // Smoothness: the Instagram section has ~8 infinite CSS animations (phone
+    // float, glow pulse, rings, beam, badges…). They were running the whole
+    // time the page was open, even screens away, and keep the compositor and
+    // paint busy while scrolling elsewhere. Flag the section live/not-live; the
+    // CSS pauses them while it is not near the viewport (identical pixels).
+    useEffect(() => {
+        if (typeof window === "undefined" || !("IntersectionObserver" in window)) return;
+        const section = document.getElementById("instagram");
+        if (!section) return;
+        const io = new IntersectionObserver(
+            ([entry]) => section.setAttribute("data-live", entry.isIntersecting ? "1" : "0"),
+            { rootMargin: "300px 0px 300px 0px" },
+        );
+        io.observe(section);
+        return () => {
+            io.disconnect();
+            section.removeAttribute("data-live");
+        };
+    }, []);
+
     // Hover-video playback control (paired with the CSS :hover visibility
     // rules): play clip N while feature N is hovered, pause on leave.
     const hoverVid = (n: number, play: boolean) => {
