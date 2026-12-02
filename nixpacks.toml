@@ -1,0 +1,11 @@
+# Build-speed only — nothing here changes what runs in production.
+#
+# Nixpacks copies the whole source tree before `npm ci`, so every deploy
+# (even a one-line CSS edit) invalidated the install layer and reinstalled
+# ~600 packages (~80 s). Copy only what the install needs first: the package
+# files, plus prisma/ because `postinstall` runs `prisma generate`. When those
+# are unchanged the install layer comes straight from the Docker cache.
+[phases.install]
+cmds = ["npm ci"]
+cacheDirectories = ["/root/.npm"]
+onlyIncludeFiles = ["package.json", "package-lock.json", "prisma"]
