@@ -1,12 +1,22 @@
-/* Home hero with the lab effect: the slide swap fades like the old slider did,
-   the effect's own caption text is not wanted here (slides are campaign shots
-   without a product behind them), and the dashes sit where they did before. */
+/* Home hero with the lab effect. The slide switch is a real cross-fade: the leaving slide
+   stays on top (as the finished photograph) and melts away over the new one, which is
+   already underneath — the page background never shows through, and nothing half-loaded
+   is ever on screen. The effect's own caption text is not wanted here (the slides are
+   campaign shots without a product behind them). */
 .home-hero-live {
     position: relative;
-    transition: opacity 0.26s ease;
 }
-.home-hero-live.is-fading {
-    opacity: 0;
+.home-hero-live__out {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    animation: homeHeroOut 0.5s ease forwards;
+}
+@keyframes homeHeroOut {
+    to {
+        opacity: 0;
+    }
 }
 .home-hero-live .hl3__cap {
     display: none;

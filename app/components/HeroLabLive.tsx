@@ -114,6 +114,8 @@ interface Props {
     poster?: string;
     /** called once every layer is decoded and the effect is armed (poster only) */
     onReady?: () => void;
+    /** tiny blurred data-URI of the poster, painted behind it until it has loaded */
+    posterLqip?: string;
 }
 
 const USER_HOLD = 9000;
@@ -288,6 +290,7 @@ export default function HeroLabLive({
     overlayExtra,
     poster,
     onReady,
+    posterLqip,
 }: Props) {
     const { t } = useI18n();
     const navigate = useNavigate();
@@ -1339,7 +1342,16 @@ export default function HeroLabLive({
                                     className="hlab__img hl3__plate hl3__poster"
                                     decoding="async"
                                     fetchPriority="high"
-                                    style={getLqipStyle(poster)}
+                                    style={
+                                        posterLqip
+                                            ? {
+                                                  backgroundImage: `url(${posterLqip})`,
+                                                  backgroundSize: "cover",
+                                                  backgroundPosition: "center",
+                                                  backgroundRepeat: "no-repeat",
+                                              }
+                                            : getLqipStyle(poster)
+                                    }
                                 />
                             </picture>
                         )}

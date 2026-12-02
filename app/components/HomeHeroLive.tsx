@@ -3,6 +3,7 @@ import HeroLabLive, { type LiveMode, type LiveModel } from "./HeroLabLive";
 import { useI18n } from "../i18n";
 import "../styles/single-look.css";
 import "../styles/home-hero-live.css";
+import { buildAvifSrcset } from "../utils/responsive-image";
 
 export type HomeLabModel = Omit<LiveModel, "href" | "title" | "sub">;
 export interface HomeLabSlide {
@@ -11,6 +12,8 @@ export interface HomeLabSlide {
     maskDir: string;
     /** the finished photograph of the slide (/hero/masters/v4_<sid>): shown while the layers load */
     poster: string;
+    /** tiny blurred data-URI of the poster, inlined in the page (see heroLab.server.ts) */
+    posterLqip?: string;
     studioBg?: string;
     models: HomeLabModel[];
 }
@@ -30,7 +33,9 @@ export default function HomeHeroLive({ slides }: { slides: HomeLabSlide[] }) {
     const [idx, setIdx] = useState(0);
     const [cycle, setCycle] = useState(0);
     const [paused, setPaused] = useState(false);
-    const [fading, setFading] = useState(false);
+    /** the slide that is leaving: kept on top, as the finished photograph, while it fades over the new one */
+    const [prev, setPrev] = useState<number | null>(null);
+    const switching = useRef(false);
     /** this slide's layers are decoded: only then does the 7 s dash start and the effect play */
     const [ready, setReady] = useState(false);
     const swap = useRef<number>(0);
@@ -42,11 +47,26 @@ export default function HomeHeroLive({ slides }: { slides: HomeLabSlide[] }) {
         [slide],
     );
 
-    // the other slides' layers are fetched while this one plays, so the switch never shows an empty wall
+    /** per slide: the finished photograph has been fetched (so a switch never shows a bare wall) */
+    const posters = useRef<Record<string, Promise<void>>>({});
+
+    // Once THIS slide is ready (so nothing competes with its own layers on a slow line), fetch the
+    // others: their finished photograph first, then every layer.
     useEffect(() => {
+        if (!ready) return;
         const imgs: HTMLImageElement[] = [];
         slides.forEach((s, i) => {
             if (i === idx) return;
+            if (!posters.current[s.sid]) {
+                posters.current[s.sid] = new Promise<void>((resolve) => {
+                    const im = new Image();
+                    im.sizes = "(max-width: 768px) 300vw, 100vw";
+                    im.srcset = buildAvifSrcset(s.poster);
+                    im.onload = () => resolve();
+                    im.onerror = () => resolve();
+                    imgs.push(im);
+                });
+            }
             const files = [
                 `plate-1600.webp`,
                 ...s.models.flatMap((_, k) => [`cut${k}.webp`, `fab${k}.webp`]),
@@ -61,20 +81,27 @@ export default function HomeHeroLive({ slides }: { slides: HomeLabSlide[] }) {
         return () => {
             imgs.length = 0;
         };
-    }, [slides, idx]);
+    }, [slides, idx, ready]);
 
     useEffect(() => () => window.clearTimeout(swap.current), []);
 
     const go = (i: number) => {
-        if (i === idx) return;
-        window.clearTimeout(swap.current);
-        setFading(true);
-        swap.current = window.setTimeout(() => {
+        if (i === idx || switching.current) return;
+        switching.current = true;
+        // the old picture stays on screen until the next one's photograph is in
+        const next = posters.current[slides[i].sid] ?? Promise.resolve();
+        const patience = new Promise<void>((r) => window.setTimeout(r, 2500));
+        void Promise.race([next, patience]).then(() => {
+            setPrev(idx);
             setReady(false);
             setIdx(i);
             setCycle((c) => c + 1);
-            setFading(false);
-        }, 260);
+            window.clearTimeout(swap.current);
+            swap.current = window.setTimeout(() => {
+                setPrev(null);
+                switching.current = false;
+            }, 560);
+        });
     };
 
     const timeline =
@@ -111,14 +138,30 @@ export default function HomeHeroLive({ slides }: { slides: HomeLabSlide[] }) {
         ) : null;
 
     return (
-        <div
-            id="hero"
-            className={`home-hero-live ${fading ? "is-fading" : ""} ${paused ? "is-paused" : ""}`}
-        >
+        <div id="hero" className={`home-hero-live ${paused ? "is-paused" : ""}`}>
+            {prev !== null && slides[prev] && (
+                <div className="home-hero-live__out" aria-hidden="true">
+                    <HeroLabLive
+                        key={`out-${slides[prev].sid}`}
+                        maskDir={slides[prev].maskDir}
+                        poster={slides[prev].poster}
+                        posterLqip={slides[prev].posterLqip}
+                        studioBg={slides[prev].studioBg}
+                        models={slides[prev].models.map((m) => ({
+                            ...m,
+                            href: "/shop/yoga",
+                            title: "MIND BODY",
+                            sub: "",
+                        }))}
+                        mode={HOME_FX}
+                    />
+                </div>
+            )}
             <HeroLabLive
                 key={slide.sid}
                 maskDir={slide.maskDir}
                 poster={slide.poster}
+                posterLqip={slide.posterLqip}
                 onReady={() => setReady(true)}
                 studioBg={slide.studioBg}
                 models={models}
