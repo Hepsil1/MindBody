@@ -13,7 +13,7 @@ import {
 } from "../utils/categoryMap";
 import { fabricsForShop, sleevesForShop, fabricLabel, sleeveLabel } from "../utils/taxonomy";
 import { DEFAULT_SITE_URL } from "../utils/site-url";
-import { shopPageLabel } from "../utils/shop-pages";
+import { shopPageLabel, isRealShopSlug } from "../utils/shop-pages";
 import {
     loadShopData,
     type ShopProductCard as SharedShopProductCard,
@@ -36,8 +36,10 @@ export const meta: MetaFunction<typeof loader> = ({ data, location, params }) =>
     // Title: admin-set DB title wins; else the taxonomy label (all 6 real
     // slugs), not the legacy women/kids-only map.
     const title = shopPage?.title || t(shopPageLabel(slug).title) || t("Каталог");
-    const heroImage = shopPage?.heroImage || "/brand-sun.png";
     const siteUrl = data?.siteUrl || DEFAULT_SITE_URL;
+    // Link previews: a ready 1200x630 JPEG. The collection hero is a tall WebP
+    // that messengers crop to the torso and some of them do not render at all.
+    const ogImage = `${siteUrl}/og-default.jpg`;
     const products = data?.products ?? [];
 
     const canonicalUrl = `${siteUrl}${localizePath(`/shop/${slug}`, locale)}`;
@@ -76,17 +78,20 @@ export const meta: MetaFunction<typeof loader> = ({ data, location, params }) =>
             }),
         },
         { property: "og:type", content: "website" },
-        {
-            property: "og:image",
-            content: heroImage.startsWith("http") ? heroImage : `${siteUrl}${heroImage}`,
-        },
+        { property: "og:image", content: ogImage },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:type", content: "image/jpeg" },
         { property: "og:locale", content: OG_LOCALE[locale] },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: `${title} | MIND BODY` },
         {
-            name: "twitter:image",
-            content: heroImage.startsWith("http") ? heroImage : `${siteUrl}${heroImage}`,
+            name: "twitter:description",
+            content: t("{title} спортивного одягу MIND BODY. Йога, гімнастика, акробатика.", {
+                title,
+            }),
         },
+        { name: "twitter:image", content: ogImage },
         {
             "script:ld+json": {
                 "@context": "https://schema.org",
@@ -172,7 +177,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // independent.  Admin product writes should call invalidateCache.
     // (loadShopData caches internally with the same key family and applies
     // the locale OUTSIDE the cache, so en/ru can't poison the uk cache.)
-    return loadShopData(categorySlug, {}, locale);
+    const data = await loadShopData(categorySlug, {}, locale);
+    // /shop/women, /shop/men… are not collections: answer 404 instead of an
+    // empty "women is coming soon" page that search engines would index.
+    if (!isRealShopSlug(categorySlug) && !data.shopPage) {
+        throw new Response("Not Found", { status: 404 });
+    }
+    return data;
 }
 import { useSearchParams, useParams, useNavigate } from "react-router";
 import "../styles/shop.css";

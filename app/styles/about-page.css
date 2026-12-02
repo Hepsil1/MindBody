@@ -23,7 +23,7 @@
     --ab-paper-2: #ece4d7; /* soft beige */
     --ab-paper-3: #e3dac9; /* deepest, the grounded pause */
     --ab-ink: #241d15; /* main: warm graphite / bistre */
-    --ab-ink-soft: #6f6657; /* secondary: warm taupe-grey, fully readable */
+    --ab-ink-soft: #5f5748; /* secondary: warm taupe-grey, >=5:1 on every paper tone */
     --ab-ink-faint: #a99d8a; /* markers / numerals: muted warm beige */
     --ab-teal: #285757; /* the real logo colour — chrome use: sun mark + CTA */
     --ab-thread: #2f8d80; /* turquoise lacing — appears INSIDE photos only */

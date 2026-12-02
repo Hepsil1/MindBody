@@ -55,7 +55,7 @@
         content: "→ свайп";
         position: absolute;
         right: 8px;
-        top: 8px;
+        bottom: 6px; /* below the last row: it used to cover the M-L header */
         font-family: "Manrope", sans-serif;
         font-size: 10px;
         letter-spacing: 0.2em;
@@ -67,9 +67,14 @@
         pointer-events: none;
         backdrop-filter: blur(4px);
     }
+    .sg-table-wrap {
+        padding-bottom: 36px;
+    }
     .sg-table td,
     .sg-table th {
         scroll-snap-align: start;
+        white-space: nowrap; /* "XXS-XS" must not break at the hyphen */
+        padding: 12px 10px;
     }
 }
 

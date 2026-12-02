@@ -71,18 +71,16 @@ export const meta: MetaFunction<typeof loader> = ({ data, params }) => {
         { property: "og:title", content: product.name },
         { property: "og:description", content: desc },
         { property: "og:image", content: fullImage },
-        // Declared dimensions of our product photos (3:4 portrait, 2625x3500
-        // master) so social previews don't have to fetch+measure first.
-        // Twitter "summary_large_image" cards will crop to 1.91:1 — content
-        // still reads well because models are centered.
-        { property: "og:image:width", content: "2625" },
-        { property: "og:image:height", content: "3500" },
+        // Product photos are tall portraits, so no fixed og:image size is
+        // declared (a wrong one makes crawlers distrust the tag) and the
+        // Twitter card is the square "summary" — "summary_large_image" crops a
+        // portrait to 1.91:1 and cuts off the head.
         { property: "og:type", content: "product" },
         { property: "og:locale", content: OG_LOCALE[locale] },
         { property: "product:price:amount", content: String(price) },
         { property: "product:price:currency", content: "UAH" },
         // Twitter Card
-        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:card", content: "summary" },
         { name: "twitter:title", content: product.name },
         { name: "twitter:description", content: desc },
         { name: "twitter:image", content: fullImage },

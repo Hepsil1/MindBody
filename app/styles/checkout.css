@@ -82,7 +82,7 @@
 .checkout-steps__label {
     font-size: 12px;
     font-weight: 500;
-    color: #9ca3af;
+    color: #6b7280;
     letter-spacing: 0.03em;
 }
 
@@ -519,7 +519,7 @@
     font-size: 11px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #a69c90;
+    color: #6f6657;
 }
 .checkout-steps__item.active .checkout-steps__label,
 .checkout-steps__item.completed .checkout-steps__label {

@@ -42,6 +42,9 @@ export function meta({ params }: { params: { lang?: string } }) {
         { property: "og:description", content: m.description },
         { property: "og:url", content: url },
         { property: "og:image", content: `${DEFAULT_SITE_URL}/og-default.jpg` },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:type", content: "image/jpeg" },
         { property: "og:type", content: "website" },
         { property: "og:locale", content: OG_LOCALE[locale] },
         { name: "twitter:card", content: "summary_large_image" },
@@ -304,7 +307,6 @@ export default function Contacts() {
                                             onChange={handleChange}
                                             placeholder={t("email або +380...")}
                                             autoComplete="email"
-                                            inputMode="email"
                                             required
                                         />
                                     </div>

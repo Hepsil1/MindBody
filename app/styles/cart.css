@@ -437,3 +437,11 @@
         -webkit-box-orient: vertical;
     }
 }
+
+/* Phones: blurring the whole page behind the drawer is the costliest paint on the site; the dim layer alone is enough. */
+@media (max-width: 768px) {
+    .cart-drawer__backdrop {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}

@@ -55,8 +55,8 @@ export const meta: MetaFunction<typeof loader> = ({ data, location, params }) =>
         { subLabel, shopLabel },
     );
     const canonicalUrl = `${siteUrl}${localizePath(`/shop/${category}/${subcategory}`, locale)}`;
-    const heroImage = shopPage?.heroImage || "/brand-sun.png";
-    const ogImage = heroImage.startsWith("http") ? heroImage : `${siteUrl}${heroImage}`;
+    // Ready 1200x630 JPEG for link previews (the collection hero is a tall WebP).
+    const ogImage = `${siteUrl}/og-default.jpg`;
 
     const listItems = products.slice(0, 10).map((p, idx) => ({
         "@type": "ListItem",
@@ -75,9 +75,13 @@ export const meta: MetaFunction<typeof loader> = ({ data, location, params }) =>
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:image", content: ogImage },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:type", content: "image/jpeg" },
         { property: "og:locale", content: OG_LOCALE[locale] },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
         { name: "twitter:image", content: ogImage },
         // 3-level breadcrumb — Home → SHOP_CATEGORY → SUBCATEGORY.
         {

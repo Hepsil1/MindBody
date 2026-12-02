@@ -304,6 +304,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
                                 <input
                                     type="search"
                                     name="q"
+                                    className="nf-search-input"
                                     placeholder={t("Пошук товарів...")}
                                     aria-label={t("Пошук товарів")}
                                     style={{
@@ -313,7 +314,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
                                         border: "1px solid rgba(255,255,255,0.3)",
                                         background: "rgba(255,255,255,0.1)",
                                         color: "#fff",
-                                        fontSize: "15px",
+                                        fontSize: "16px",
                                     }}
                                 />
                                 <button
