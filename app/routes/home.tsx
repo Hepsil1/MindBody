@@ -1167,7 +1167,9 @@ export default function Home() {
                         concept={concept}
                         categories={categories}
                         products={allProducts}
-                        looks={[{ product: allProducts.find((p) => p.slug === looks[0]?.slug) }]}
+                        looks={[
+                            { product: allProducts.find((p) => p.slug === looks[0]?.productSlug) },
+                        ]}
                         features={homeBrandWorld.items}
                         igFollowers={igFollowers}
                     />

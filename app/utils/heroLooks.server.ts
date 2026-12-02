@@ -533,12 +533,16 @@ function parseJson<T>(raw: string | null | undefined, fallback: T): T {
     }
 }
 
-/** Looks with a `hero-review-*` slug are concept candidates shown only on /hero-gallery. */
-const isReviewLook = (slug: string) => slug.startsWith("hero-review-");
+/**
+ * The slides the home page hero shows, in order: 12 "Pair 360°" (teal + red) and
+ * 28 "Noir" (owner's pick, 2026-12-02). Every other look is a concept candidate that
+ * only /hero-gallery and /hero-lab show (includeReview) — nothing is deleted.
+ */
+const HOME_HERO_SLUGS = ["hero-review-12", "hero-review-28"];
 
 export async function getHeroLooks(opts: { includeReview?: boolean } = {}): Promise<HeroLook[]> {
     const includeReview = !!opts.includeReview;
-    return cachedFetch(`home:hero-looks-v10${includeReview ? "-review" : ""}`, 60_000, async () => {
+    return cachedFetch(`home:hero-looks-v11${includeReview ? "-review" : ""}`, 60_000, async () => {
         const rows = await prisma.product.findMany({
             where: { status: "active" },
             select: {
@@ -554,8 +558,14 @@ export async function getHeroLooks(opts: { includeReview?: boolean } = {}): Prom
         const wingsFallback = bySlug.get("kombinezon-wings-z-dovhym-rukavom") || rows[0];
 
         const results: HeroLook[] = [];
-        for (const cfg of LOOKS) {
-            if (!includeReview && isReviewLook(cfg.slug)) continue;
+        // The home page gets its slides in HOME_HERO_SLUGS order; the review
+        // pages keep the full LOOKS order.
+        const source = includeReview
+            ? LOOKS
+            : HOME_HERO_SLUGS.map((s) => LOOKS.find((l) => l.slug === s)).filter(
+                  (l): l is LookConfig => !!l,
+              );
+        for (const cfg of source) {
             const row = bySlug.get(cfg.slug) || wingsFallback;
 
             const allColors = row ? parseJson<string[]>(row.colors, []) : [];
