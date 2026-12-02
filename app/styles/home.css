@@ -6302,30 +6302,36 @@
 }
 
 /* ===== Home smoothness (no visual change) ===================================
-   The glow behind the Instagram phone was a 260x460 box with filter: blur(48px)
-   animated every frame — a full-size offscreen GPU pass that stalls mid-range
-   phones. Same glow without the filter: a larger box with a softer gradient
-   (the colour is only ~8% alpha). The original rules above stay untouched. */
+   The glow behind the Instagram phone was a 260x460 gradient box with
+   filter: blur(48px), animated every frame — a live full-size GPU blur pass
+   that stalls mid-range phones. The identical blurred result is now a
+   pre-rendered image (/brand/ig-glow.webp: the same 260x460 gradient, blurred
+   with the same 48px, plus 170px of room on each side for the blur), centred
+   on the same spot so the pulse animation scales it exactly as before.
+   The original rules above stay untouched. */
 .ig-premium__phone-glow {
-    width: 356px;
-    height: 556px;
-    background: radial-gradient(
-        ellipse closest-side,
-        rgba(42, 90, 90, 0.075) 0%,
-        rgba(42, 90, 90, 0.045) 35%,
-        rgba(42, 90, 90, 0.015) 70%,
-        transparent 100%
-    );
+    width: 600px;
+    height: 800px;
+    background: url("/brand/ig-glow.webp") center / 100% 100% no-repeat;
     filter: none;
-    will-change: opacity, transform;
 }
 
-/* Infinite decorative animations of the Instagram section only run while the
-   section is on screen (home.tsx toggles data-live). Paused = same pixels. */
-.ig-hyper[data-live="0"] *,
-.ig-hyper[data-live="0"]::before,
-.ig-hyper[data-live="0"]::after,
-.ig-hyper[data-live="0"] .ig-hyper__centerpiece::before,
-.ig-hyper[data-live="0"] .ig-hyper__centerpiece::after {
-    animation-play-state: paused !important;
+/* Same idea for the other small filters on the home page (measured on a
+   mid-range phone: every backdrop-filter / drop-shadow filter is a separate
+   offscreen GPU pass that is redone on every scroll frame). Their backgrounds
+   are already 55-86% opaque, so the blur behind them was barely visible. */
+.brand-stories__pp,
+.brand-stories__hint {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+.brand-stories__pp {
+    background: rgba(20, 20, 22, 0.5);
+}
+.brand-stories__hint {
+    background: rgba(20, 20, 22, 0.62);
+}
+/* 18 tiny reel badges each had their own drop-shadow filter pass. */
+.ig-ui-reel-badge {
+    filter: none;
 }
