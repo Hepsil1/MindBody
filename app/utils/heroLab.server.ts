@@ -27,6 +27,7 @@ function load(look: HeroLook): Promise<HomeLabSlide | null> {
                 return {
                     sid,
                     maskDir: `/hero/lab/${sid}__c`,
+                    poster: look.imageDesktop,
                     studioBg: look.studioBg,
                     models: meta.models,
                 };

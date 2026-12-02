@@ -44,6 +44,8 @@ import { LLink, useI18n } from "../i18n";
 import "../styles/single-look.css";
 import "../styles/hero-lab.css";
 import "../styles/hero-lab3.css";
+import { buildAvifSrcset, buildWebpSrcset } from "../utils/responsive-image";
+import { getLqipStyle } from "../utils/lqip";
 
 export type LiveMode =
     | "sheen"
@@ -103,6 +105,15 @@ interface Props {
     studioBg?: string;
     /** extra controls inside the hero's bottom overlay (the home page's slide dashes) */
     overlayExtra?: React.ReactNode;
+    /**
+     * The finished photograph of the slide (plate + cut-outs composited — identical
+     * pixel for pixel). When given, the hero shows it first, loads and decodes every
+     * layer behind it, and only then swaps to the layers and lets the effect play:
+     * nobody sees the models arrive while the light is already running.
+     */
+    poster?: string;
+    /** called once every layer is decoded and the effect is armed (poster only) */
+    onReady?: () => void;
 }
 
 const USER_HOLD = 9000;
@@ -269,7 +280,15 @@ function Both({ d, cls = "", style }: { d: string; cls?: string; style?: React.C
     );
 }
 
-export default function HeroLabLive({ maskDir, models, mode, studioBg, overlayExtra }: Props) {
+export default function HeroLabLive({
+    maskDir,
+    models,
+    mode,
+    studioBg,
+    overlayExtra,
+    poster,
+    onReady,
+}: Props) {
     const { t } = useI18n();
     const navigate = useNavigate();
     const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -284,6 +303,8 @@ export default function HeroLabLive({ maskDir, models, mode, studioBg, overlayEx
     /** true while the bead is driven by a real pointer (otherwise it travels by itself) */
     const pointerLed = useRef(false);
     const [active, setActive] = useState<number | null>(null);
+    /** every layer is loaded and decoded (always true without a poster) */
+    const [ready, setReady] = useState(!poster);
     const [view, setView] = useState(0);
     /** the wall's colour along the top of the plate: the stage around a
      *  shrunk picture continues it */
@@ -529,8 +550,47 @@ export default function HeroLabLive({ maskDir, models, mode, studioBg, overlayEx
         return () => cancelAnimationFrame(raf);
     }, [mode, models, loopText, fs]);
 
+    // With a poster: wait until the plate, every cut-out and every outfit layer (and the
+    // pointer map) is loaded AND decoded, then swap. A layer that fails to load keeps the
+    // poster for good — the visitor then sees the plain photograph, never half a scene.
+    useEffect(() => {
+        if (!poster) return;
+        const cam = camRef.current;
+        if (!cam) return;
+        let dead = false;
+        const imgs = Array.from(cam.querySelectorAll<HTMLImageElement>("img")).filter(
+            (im) => !im.classList.contains("hl3__poster"),
+        );
+        const settled = (im: HTMLImageElement) =>
+            new Promise<void>((resolve, reject) => {
+                const done = () => (im.decode ? im.decode().then(resolve, resolve) : resolve());
+                if (im.complete && im.naturalWidth > 0) return done();
+                im.addEventListener("load", done, { once: true });
+                im.addEventListener("error", () => reject(new Error(im.src)), { once: true });
+            });
+        const hit = new Promise<void>((resolve) => {
+            const t = window.setInterval(() => {
+                if (hitRef.current || dead) {
+                    window.clearInterval(t);
+                    resolve();
+                }
+            }, 120);
+        });
+        Promise.all([...imgs.map(settled), hit])
+            .then(() => {
+                if (dead) return;
+                setReady(true);
+                onReady?.();
+            })
+            .catch(() => {});
+        return () => {
+            dead = true;
+        };
+    }, [poster, maskDir]);
+
     // idle behaviour, only while the slide is on screen
     useEffect(() => {
+        if (!ready) return;
         const el = sectionRef.current;
         if (!el) return;
         const touch = !matchMedia("(hover: hover)").matches;
@@ -580,7 +640,7 @@ export default function HeroLabLive({ maskDir, models, mode, studioBg, overlayEx
             window.clearTimeout(off);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [count]);
+    }, [count, ready]);
 
     const modelAt = (clientX: number, clientY: number): number | null => {
         const box = camRef.current?.getBoundingClientRect();
@@ -594,7 +654,7 @@ export default function HeroLabLive({ maskDir, models, mode, studioBg, overlayEx
     };
 
     const onPointerMove = (e: React.PointerEvent) => {
-        if (e.pointerType !== "mouse") return;
+        if (!ready || e.pointerType !== "mouse") return;
         const k = modelAt(e.clientX, e.clientY);
         const at = canvasPoint(e.clientX, e.clientY);
         // don't cut the one-off demo short just because the mouse crossed the wall
@@ -609,6 +669,7 @@ export default function HeroLabLive({ maskDir, models, mode, studioBg, overlayEx
     };
 
     const onClick = (e: React.MouseEvent) => {
+        if (!ready) return;
         userAt.current = performance.now();
         demoUntil.current = 0;
         const k = modelAt(e.clientX, e.clientY);
@@ -1258,6 +1319,30 @@ export default function HeroLabLive({ maskDir, models, mode, studioBg, overlayEx
                                 </div>
                             );
                         })}
+
+                        {/* the finished photograph: covers the layers while they load, then fades out */}
+                        {poster && (
+                            <picture className={`hl3__poster-pic ${ready ? "is-gone" : ""}`}>
+                                <source
+                                    type="image/avif"
+                                    srcSet={buildAvifSrcset(poster)}
+                                    sizes="(max-width: 768px) 300vw, 100vw"
+                                />
+                                <source
+                                    type="image/webp"
+                                    srcSet={buildWebpSrcset(poster)}
+                                    sizes="(max-width: 768px) 300vw, 100vw"
+                                />
+                                <img
+                                    src={`${poster}.webp`}
+                                    alt=""
+                                    className="hlab__img hl3__plate hl3__poster"
+                                    decoding="async"
+                                    fetchPriority="high"
+                                    style={getLqipStyle(poster)}
+                                />
+                            </picture>
+                        )}
                     </div>
                 </div>
             </div>

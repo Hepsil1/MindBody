@@ -150,17 +150,19 @@ export function meta({ data, params, location }: Route.MetaArgs) {
     // <picture> in SingleLookHero uses — a phone must not fetch the 16:9 desktop
     // master on the critical path and then download the portrait one again.
     const firstLook = data?.looks?.[0];
-    const labPlate = data?.heroLab?.[0]?.maskDir;
-    const heroPreloads = labPlate
+    // The animated hero opens on the finished photograph (HeroLabLive "poster"), so that
+    // is the picture to fetch first; the layers behind it load right after.
+    const labPoster = data?.heroLab?.[0]?.poster;
+    const heroPreloads = labPoster
         ? [
               {
                   tagName: "link" as const,
                   rel: "preload" as const,
                   as: "image" as const,
-                  type: "image/webp",
-                  href: `${labPlate}/plate-1600.webp`,
+                  type: "image/avif",
+                  href: `${labPoster}-1600w.avif`,
+                  imageSrcSet: buildAvifSrcset(labPoster),
                   imageSizes: "(max-width: 768px) 300vw, 100vw",
-                  imageSrcSet: `${labPlate}/plate-1600.webp 1600w, ${labPlate}/plate.webp 2560w`,
                   fetchPriority: "high" as const,
               },
           ]

@@ -1402,3 +1402,18 @@ body:has(.hllab) .top-bar {
         height: 54px;
     }
 }
+
+/* The finished photograph shown while the layers load (home hero): the same box as the
+   plate, above every layer, fading out once everything underneath is decoded. It is the
+   exact composite of plate + cut-outs, so the swap is invisible. */
+.hl3__poster-pic {
+    position: absolute;
+    inset: 0;
+    display: block;
+    z-index: 60;
+    pointer-events: none;
+    transition: opacity 0.45s ease;
+}
+.hl3__poster-pic.is-gone {
+    opacity: 0;
+}

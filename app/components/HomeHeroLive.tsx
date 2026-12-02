@@ -9,6 +9,8 @@ export interface HomeLabSlide {
     sid: string;
     /** /hero/lab/<sid>__c — plate, cut-outs, outfit and silhouette layers */
     maskDir: string;
+    /** the finished photograph of the slide (/hero/masters/v4_<sid>): shown while the layers load */
+    poster: string;
     studioBg?: string;
     models: HomeLabModel[];
 }
@@ -29,6 +31,8 @@ export default function HomeHeroLive({ slides }: { slides: HomeLabSlide[] }) {
     const [cycle, setCycle] = useState(0);
     const [paused, setPaused] = useState(false);
     const [fading, setFading] = useState(false);
+    /** this slide's layers are decoded: only then does the 7 s dash start and the effect play */
+    const [ready, setReady] = useState(false);
     const swap = useRef<number>(0);
     const count = slides.length;
     const slide = slides[Math.min(idx, count - 1)];
@@ -66,6 +70,7 @@ export default function HomeHeroLive({ slides }: { slides: HomeLabSlide[] }) {
         window.clearTimeout(swap.current);
         setFading(true);
         swap.current = window.setTimeout(() => {
+            setReady(false);
             setIdx(i);
             setCycle((c) => c + 1);
             setFading(false);
@@ -92,7 +97,7 @@ export default function HomeHeroLive({ slides }: { slides: HomeLabSlide[] }) {
                         onClick={() => go(i)}
                     >
                         <span className="slook__timeline-line">
-                            {i === idx && (
+                            {i === idx && ready && (
                                 <span
                                     key={`${idx}-${cycle}`}
                                     className="slook__timeline-fill"
@@ -113,6 +118,8 @@ export default function HomeHeroLive({ slides }: { slides: HomeLabSlide[] }) {
             <HeroLabLive
                 key={slide.sid}
                 maskDir={slide.maskDir}
+                poster={slide.poster}
+                onReady={() => setReady(true)}
                 studioBg={slide.studioBg}
                 models={models}
                 mode={HOME_FX}
