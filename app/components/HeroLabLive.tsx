@@ -101,6 +101,8 @@ interface Props {
     models: LiveModel[];
     mode: LiveMode;
     studioBg?: string;
+    /** extra controls inside the hero's bottom overlay (the home page's slide dashes) */
+    overlayExtra?: React.ReactNode;
 }
 
 const USER_HOLD = 9000;
@@ -267,7 +269,7 @@ function Both({ d, cls = "", style }: { d: string; cls?: string; style?: React.C
     );
 }
 
-export default function HeroLabLive({ maskDir, models, mode, studioBg }: Props) {
+export default function HeroLabLive({ maskDir, models, mode, studioBg, overlayExtra }: Props) {
     const { t } = useI18n();
     const navigate = useNavigate();
     const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -1294,6 +1296,7 @@ export default function HeroLabLive({ maskDir, models, mode, studioBg }: Props) 
                         {t("Переглянути колекцію")}
                     </LLink>
                 </div>
+                {overlayExtra}
             </div>
         </section>
     );

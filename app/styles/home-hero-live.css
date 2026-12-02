@@ -1,0 +1,16 @@
+/* Home hero with the lab effect: the slide swap fades like the old slider did,
+   the effect's own caption text is not wanted here (slides are campaign shots
+   without a product behind them), and the dashes sit where they did before. */
+.home-hero-live {
+    position: relative;
+    transition: opacity 0.26s ease;
+}
+.home-hero-live.is-fading {
+    opacity: 0;
+}
+.home-hero-live .hl3__cap {
+    display: none;
+}
+.home-hero-live.is-paused .slook__timeline-fill {
+    animation-play-state: paused;
+}

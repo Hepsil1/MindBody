@@ -2,7 +2,9 @@ import type { Route } from "./+types/home";
 import { useLoaderData, useSearchParams } from "react-router";
 import { useEffect, useState, useRef, useCallback, Fragment } from "react";
 import SingleLookHero from "../components/SingleLookHero";
+import HomeHeroLive from "../components/HomeHeroLive";
 import { getHeroLooks } from "../utils/heroLooks.server";
+import { getHomeLabSlides } from "../utils/heroLab.server";
 import CategoryCard from "../components/CategoryCard";
 import { EditorAffordance } from "../components/EditorAffordance";
 import { useSiteSettings, type SiteSettings } from "../utils/site-settings";
@@ -148,32 +150,46 @@ export function meta({ data, params, location }: Route.MetaArgs) {
     // <picture> in SingleLookHero uses — a phone must not fetch the 16:9 desktop
     // master on the critical path and then download the portrait one again.
     const firstLook = data?.looks?.[0];
-    const heroPreloads = firstLook
+    const labPlate = data?.heroLab?.[0]?.maskDir;
+    const heroPreloads = labPlate
         ? [
               {
                   tagName: "link" as const,
                   rel: "preload" as const,
                   as: "image" as const,
-                  type: "image/avif",
-                  media: "(min-width: 769px)",
-                  href: `${firstLook.imageDesktop}-1600w.avif`,
-                  imageSrcSet: buildAvifSrcset(firstLook.imageDesktop),
-                  imageSizes: "100vw",
-                  fetchPriority: "high" as const,
-              },
-              {
-                  tagName: "link" as const,
-                  rel: "preload" as const,
-                  as: "image" as const,
-                  type: "image/avif",
-                  media: "(max-width: 768px)",
-                  href: `${firstLook.imageMobile}-800w.avif`,
-                  imageSrcSet: buildAvifSrcset(firstLook.imageMobile),
-                  imageSizes: "100vw",
+                  type: "image/webp",
+                  href: `${labPlate}/plate-1600.webp`,
+                  imageSizes: "(max-width: 768px) 300vw, 100vw",
+                  imageSrcSet: `${labPlate}/plate-1600.webp 1600w, ${labPlate}/plate.webp 2560w`,
                   fetchPriority: "high" as const,
               },
           ]
-        : [];
+        : firstLook
+          ? [
+                {
+                    tagName: "link" as const,
+                    rel: "preload" as const,
+                    as: "image" as const,
+                    type: "image/avif",
+                    media: "(min-width: 769px)",
+                    href: `${firstLook.imageDesktop}-1600w.avif`,
+                    imageSrcSet: buildAvifSrcset(firstLook.imageDesktop),
+                    imageSizes: "100vw",
+                    fetchPriority: "high" as const,
+                },
+                {
+                    tagName: "link" as const,
+                    rel: "preload" as const,
+                    as: "image" as const,
+                    type: "image/avif",
+                    media: "(max-width: 768px)",
+                    href: `${firstLook.imageMobile}-800w.avif`,
+                    imageSrcSet: buildAvifSrcset(firstLook.imageMobile),
+                    imageSizes: "100vw",
+                    fetchPriority: "high" as const,
+                },
+            ]
+          : [];
 
     // Concept previews are for the owner and the client, not for search engines.
     const isPreview = new URLSearchParams(location.search).has("concept");
@@ -581,8 +597,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             })),
         };
 
+        const heroLab = await getHomeLabSlides(looks);
+
         return {
             looks,
+            heroLab,
             categories,
             newProducts,
             lookProducts,
@@ -595,6 +614,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         console.error("Failed to load home data:", error);
         return {
             looks: [] as Awaited<ReturnType<typeof getHeroLooks>>,
+            heroLab: null as Awaited<ReturnType<typeof getHomeLabSlides>>,
             categories: [] as HomeCategoryCard[],
             newProducts: [] as HomeProductCard[],
             lookProducts: [] as HomeProductCard[],
@@ -686,6 +706,7 @@ const FEATURE_ICONS = [
 export default function Home() {
     const {
         looks,
+        heroLab,
         categories,
         newProducts,
         lookProducts,
@@ -1126,7 +1147,7 @@ export default function Home() {
                 label="Редагувати слайди"
                 message={{ type: "OPEN_HOME_SLIDES_EDITOR" }}
             >
-                <SingleLookHero looks={looks} />
+                {heroLab ? <HomeHeroLive slides={heroLab} /> : <SingleLookHero looks={looks} />}
             </EditorAffordance>
             {/* Premium Features Bar — texts owner-editable (home_features);
                 the 4 icons are fixed in code, matched to items by index. */}
