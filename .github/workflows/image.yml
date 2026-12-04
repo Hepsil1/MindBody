@@ -105,7 +105,13 @@ jobs:
             sleep 1
           done
           # exactly what Coolify runs after a deploy (prisma CLI + tsx must be inside the image)
-          docker exec smoke sh -c 'npx prisma migrate deploy && npx tsx prisma/seed.ts' || fail "post-deploy command failed"
+          out=$(docker exec smoke sh -c 'npx prisma migrate deploy && npx tsx prisma/seed.ts' 2>&1) || {
+            echo "$out"
+            echo "::error::post-deploy command failed: $(echo "$out" | tail -12 | tr '
+' '|' | cut -c1-900)"
+            exit 1
+          }
+          echo "$out" | tail -8
           health=$(curl -s http://localhost:3000/api/health)
           echo "health: $health"
           echo "$health" | grep -q '"db":"ok"' || fail "health check: database not reachable from the image (Prisma engine?)"
