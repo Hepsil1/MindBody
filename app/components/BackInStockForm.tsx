@@ -6,10 +6,12 @@ interface BackInStockFormProps {
     productId: string;
     /** "" when no size is picked yet — the subscription then covers any size. */
     size: string;
+    /** "" when the product has no heights or none is picked yet */
+    height?: string;
     color?: string;
 }
 
-export default function BackInStockForm({ productId, size, color }: BackInStockFormProps) {
+export default function BackInStockForm({ productId, size, height, color }: BackInStockFormProps) {
     const { t, locale } = useI18n();
     const { showToast } = useToast();
     const [email, setEmail] = useState("");
@@ -31,6 +33,7 @@ export default function BackInStockForm({ productId, size, color }: BackInStockF
                 body: JSON.stringify({
                     productId,
                     size,
+                    height: height || undefined,
                     color,
                     email,
                     locale,

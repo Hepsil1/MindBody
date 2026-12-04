@@ -12,6 +12,7 @@ import { createOrder, recordEmailStatus } from "../services/order.server";
 import { markCartRecovered } from "../services/abandonedCart.server";
 import { sendTelegramMessage } from "../utils/telegram.server";
 import { prisma } from "../db.server";
+import { getCustomColorLabels } from "../utils/customColors.server";
 
 const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -111,6 +112,9 @@ export async function action({ request }: ActionFunctionArgs) {
             );
         }
 
+        // Owner-defined colours travel as "#rrggbb": show their names, not the code.
+        const colorLabels = await getCustomColorLabels();
+
         // Telegram notification (admin) — fire-and-forget. The shared sender has a
         // hard 3s timeout and never throws, so a slow/hanging Telegram API can no
         // longer block this response (the order is already committed). We do NOT
@@ -119,7 +123,7 @@ export async function action({ request }: ActionFunctionArgs) {
             const itemsList = email.validItems
                 .map(
                     (item) =>
-                        `📦 ${item.name} (${item.size || "-"}/${item.color || "-"}) × ${item.quantity}`,
+                        `📦 ${item.name} (${item.size || "-"}${item.height ? `/${item.height} см` : ""}/${colorLabels[item.color ?? ""] ?? (item.color || "-")}) × ${item.quantity}`,
                 )
                 .join("\n");
             const message = `🛍 НОВЕ ЗАМОВЛЕННЯ #${orderNumberInt}\n👤 ${customer.name}\n📧 ${customer.email}\n📱 ${customer.phone}\n🏙 ${customer.city} / ${customer.warehouse}\n\n${itemsList}\n\n💰 ${email.finalTotal} ₴`;
@@ -182,7 +186,8 @@ export async function action({ request }: ActionFunctionArgs) {
                         quantity: it.quantity,
                         price: it.price,
                         size: it.size || undefined,
-                        color: it.color || undefined,
+                        height: it.height || undefined,
+                        color: (it.color && colorLabels[it.color]) || it.color || undefined,
                     })),
                     total: email.finalTotal,
                     deliveryMethod: deliveryLabel,

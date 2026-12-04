@@ -15,6 +15,8 @@ import { isbot } from "isbot";
 import type { Route } from "./+types/root";
 import { getSiteSettings } from "./utils/site-settings.server";
 import { getMegaCounts } from "./utils/mega-counts.server";
+import { getCustomColorLabels } from "./utils/customColors.server";
+import { registerCustomColors } from "./utils/colors";
 import { getUsdRate } from "./utils/currency.server";
 import {
     getActiveTaxonomyForClient,
@@ -102,19 +104,20 @@ export async function loader({ request }: Route.LoaderArgs) {
     // active TAXONOMY (so the SSR mega-menu / shop filters / slug validation use
     // the edited structure) AND returns it for the client — passed down so the
     // mega-menu renders identically on SSR and after hydration (no mismatch).
-    const [siteSettings, megaCounts, usdRate, taxonomy, vocab] = await Promise.all([
+    const [siteSettings, megaCounts, usdRate, taxonomy, vocab, customColors] = await Promise.all([
         getSiteSettings(),
         getMegaCounts(),
         getUsdRate(),
         getActiveTaxonomyForClient(),
         getActiveVocabForClient(),
+        getCustomColorLabels(),
     ]);
 
     // First visit (no remembered language) → offer the language gate once.
     const showLanguageGate =
         cookieLocale === null && !isbot(request.headers.get("user-agent") ?? "");
 
-    return { siteSettings, megaCounts, usdRate, showLanguageGate, taxonomy, vocab };
+    return { siteSettings, megaCounts, usdRate, showLanguageGate, taxonomy, vocab, customColors };
 }
 
 // Wrapper component that can use hooks
@@ -230,7 +233,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
     );
 }
 
-export default function App() {
+export default function App({ loaderData }: Route.ComponentProps) {
+    // Owner-defined colours: register their names before any child renders, on the
+    // server and in the browser alike, so cards / cart / checkout show the name.
+    registerCustomColors(loaderData?.customColors);
     return (
         <AppContent>
             <Outlet />

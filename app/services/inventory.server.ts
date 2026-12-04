@@ -35,9 +35,11 @@ export class InsufficientStockError extends Error {
         public size: string | null,
         public color: string | null,
         public available: number,
+        public height: string | null = null,
     ) {
         super(
-            `Товару "${productName}" (${size || "стандарт"}, ${color || "стандарт"}) ` +
+            `Товару "${productName}" (${size || "стандарт"}, ${color || "стандарт"}` +
+                `${height ? `, ${height} см` : ""}) ` +
                 `немає в достатній кількості. Доступно: ${available}`,
         );
         this.name = "InsufficientStockError";
@@ -50,6 +52,8 @@ export interface OrderLineForStock {
     quantity: number;
     size: string | null;
     color: string | null;
+    /** height (зріст) of the ordered variant; null/absent for products without heights */
+    height?: string | null;
 }
 
 export interface MovementCtx {
@@ -64,8 +68,17 @@ interface LockedProduct {
     name: string;
 }
 
-const variantKeyOf = (size: string | null, color: string | null) =>
-    `${size ?? "—"}/${color ?? "—"}`;
+const variantKeyOf = (size: string | null, color: string | null, height?: string | null) =>
+    `${size ?? "—"}/${color ?? "—"}${height ? `/${height}` : ""}`;
+
+/** The same variant: size, colour AND height all match (an absent height equals null). */
+const sameVariant = (
+    x: InventoryVariant,
+    want: { size: string | null; color: string | null; height?: string | null },
+) =>
+    (x.size ?? null) === want.size &&
+    (x.color ?? null) === want.color &&
+    (x.height || null) === (want.height || null);
 
 async function lockProduct(
     tx: Prisma.TransactionClient,
@@ -135,28 +148,26 @@ export function planOrderDecrement(
     name: string,
     stock: number,
     inventory: InventoryVariant[],
-    item: { size: string | null; color: string | null; quantity: number },
+    item: { size: string | null; color: string | null; height?: string | null; quantity: number },
 ): DecrementPlan {
     if (inventory.length > 0) {
-        const v = inventory.find(
-            (x) => (x.size ?? null) === item.size && (x.color ?? null) === item.color,
-        );
+        const v = inventory.find((x) => sameVariant(x, item));
         const available = v?.stock ?? 0;
         if (!v || available < item.quantity) {
-            throw new InsufficientStockError(name, item.size, item.color, available);
+            throw new InsufficientStockError(name, item.size, item.color, available, item.height);
         }
         const before = available;
         v.stock = before - item.quantity;
         return {
             newInventoryJson: JSON.stringify(inventory),
             newStock: sumStock(inventory),
-            variantKey: variantKeyOf(item.size, item.color),
+            variantKey: variantKeyOf(item.size, item.color, item.height),
             before,
             after: v.stock,
         };
     }
     if (stock < item.quantity) {
-        throw new InsufficientStockError(name, item.size, item.color, stock);
+        throw new InsufficientStockError(name, item.size, item.color, stock, item.height);
     }
     const after = stock - item.quantity;
     return { newInventoryJson: null, newStock: after, variantKey: null, before: stock, after };
@@ -201,6 +212,7 @@ export interface OrderItemForRestore {
     quantity: number;
     size: string | null;
     color: string | null;
+    height?: string | null;
 }
 
 /**
@@ -218,9 +230,7 @@ export async function restoreForCancelTx(
 
     const inv = parseInventory(p.inventory);
     if (inv.length > 0) {
-        const v = inv.find(
-            (x) => (x.size ?? null) === line.size && (x.color ?? null) === line.color,
-        );
+        const v = inv.find((x) => sameVariant(x, line));
         if (v) {
             const before = v.stock || 0;
             v.stock = before + line.quantity;
@@ -230,7 +240,7 @@ export async function restoreForCancelTx(
             });
             await writeMovement(tx, {
                 productId: line.productId,
-                variantKey: variantKeyOf(line.size, line.color),
+                variantKey: variantKeyOf(line.size, line.color, line.height),
                 delta: line.quantity,
                 before,
                 after: v.stock,

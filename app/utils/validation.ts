@@ -48,6 +48,7 @@ const OrderItemSchema = z.object({
     price: z.number().positive(),
     quantity: z.number().int().min(1).max(100),
     size: z.string().optional().nullable(),
+    height: z.string().max(20).optional().nullable(),
     color: z.string().optional().nullable(),
 });
 

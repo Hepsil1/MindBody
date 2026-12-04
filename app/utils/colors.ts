@@ -67,8 +67,30 @@ export const COLOR_LABELS: Record<string, string> = {
     cream: "Кремовий",
 };
 
+/**
+ * Owner-defined colours ("#rrggbb" code → the name she gave it). The code of a
+ * custom colour IS its CSS value, so getColorHex needs no lookup; only the
+ * human name has to travel. The root loader fills this on the server and the
+ * client (see registerCustomColors), so cart / checkout / cards show «Морська
+ * хвиля» instead of «#1f6f8b».
+ */
+const CUSTOM_COLOR_LABELS: Record<string, string> = {};
+
+export function isCustomColorCode(code: string | undefined | null): boolean {
+    return !!code && /^#[0-9a-f]{6}$/i.test(String(code).trim());
+}
+
+export function registerCustomColors(labels: Record<string, string> | null | undefined) {
+    if (!labels) return;
+    for (const [code, label] of Object.entries(labels)) {
+        if (isCustomColorCode(code) && typeof label === "string" && label.trim()) {
+            CUSTOM_COLOR_LABELS[code.trim().toLowerCase()] = label.trim();
+        }
+    }
+}
+
 export function getColorLabel(code: string | undefined | null): string {
     if (!code) return "";
     const key = String(code).trim().toLowerCase();
-    return COLOR_LABELS[key] ?? code;
+    return COLOR_LABELS[key] ?? CUSTOM_COLOR_LABELS[key] ?? code;
 }

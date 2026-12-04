@@ -4,6 +4,7 @@ import { AuthUtils, type User, type Address, type UserSettings } from "../utils/
 import { StorageUtils } from "../utils/storage";
 import { useModalA11y } from "../components/admin/useModalA11y";
 import { useI18n, useMoney, LLink } from "../i18n";
+import { formatHeight } from "../utils/height";
 
 export function meta() {
     return [
@@ -26,6 +27,7 @@ interface Order {
         quantity: number;
         price: number;
         size?: string;
+        height?: string | null;
         color?: string;
     }>;
 }
@@ -857,6 +859,20 @@ export default function Profile() {
                                                                         >
                                                                             {t("Розмір: {size}", {
                                                                                 size: item.size,
+                                                                            })}
+                                                                        </span>
+                                                                    )}
+                                                                    {item.height && (
+                                                                        <span
+                                                                            style={{
+                                                                                marginRight: 8,
+                                                                            }}
+                                                                        >
+                                                                            {t("Зріст: {height}", {
+                                                                                height: formatHeight(
+                                                                                    item.height,
+                                                                                    t("см"),
+                                                                                ),
                                                                             })}
                                                                         </span>
                                                                     )}

@@ -100,6 +100,7 @@ import { uploadFileChecked } from "../../utils/upload.server";
 import { processBrandVideo } from "../../utils/video.server";
 import { requireAdmin } from "../../utils/admin-guard.server";
 import { invalidateCache, invalidatePrefix } from "../../utils/cache.server";
+import { invalidateCustomColorLabels } from "../../utils/customColors.server";
 import { actionOk, actionError } from "../../utils/action-result.server";
 import { getSiteSettings, saveSiteSetting } from "../../utils/site-settings.server";
 import { DEFAULT_SITE_SETTINGS } from "../../utils/site-settings";
@@ -330,6 +331,7 @@ export async function action({ request }: Route.ActionArgs) {
                 // would build the next product against stale options.
                 return actionError("Не вдалося зберегти фільтри");
             }
+            invalidateCustomColorLabels();
             // A per-shop config is read only by that shop's page; the global
             // config is the fallback for EVERY shop (loadShopData reads id IN
             // {slug, "global"}), so editing global must clear all shop caches.
@@ -411,6 +413,7 @@ export async function action({ request }: Route.ActionArgs) {
                         console.error("FilterConfig update failed:", e);
                         return actionError("Не вдалося зберегти фільтри.");
                     }
+                    invalidateCustomColorLabels();
                     if (slug === "global") {
                         for (const s of SHOP_SLUGS) invalidatePrefix(`shop:${s}`);
                     } else {
@@ -434,6 +437,7 @@ export async function action({ request }: Route.ActionArgs) {
                     console.error("FilterConfig update failed:", e);
                     return actionError("Не вдалося зберегти фільтри.");
                 }
+                invalidateCustomColorLabels();
                 if (pageSlug === "global") {
                     for (const s of SHOP_SLUGS) invalidatePrefix(`shop:${s}`);
                 } else {

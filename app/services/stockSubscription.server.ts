@@ -10,21 +10,24 @@ export interface StockSubscribeInput {
     /** "" = any size (shopper subscribed before picking one). */
     size: string;
     color?: string;
+    /** "" = any height / product sold without heights */
+    height?: string;
     email: string;
     locale?: string;
 }
 
 export async function createStockSubscription(input: StockSubscribeInput) {
-    const { productId, size, color = "", email, locale = "uk" } = input;
+    const { productId, size, color = "", height = "", email, locale = "uk" } = input;
     const cleanEmail = email.trim().toLowerCase();
     const unsubToken = crypto.randomBytes(20).toString("base64url");
 
     return prisma.stockSubscription.upsert({
         where: {
-            productId_size_color_email: {
+            productId_size_color_height_email: {
                 productId,
                 size,
                 color,
+                height,
                 email: cleanEmail,
             },
         },
@@ -37,6 +40,7 @@ export async function createStockSubscription(input: StockSubscribeInput) {
             productId,
             size,
             color,
+            height,
             email: cleanEmail,
             locale,
             status: "active",
@@ -57,6 +61,7 @@ export async function unsubscribeStock(token: string): Promise<boolean> {
 interface InventoryEntry {
     color?: string;
     size?: string;
+    height?: string | null;
     stock?: number | string;
 }
 
@@ -66,10 +71,16 @@ function stockFor(
     totalStock: number,
     size: string,
     color: string,
+    height: string,
 ): number {
     if (inventory.length === 0) return totalStock; // variant-less product
     return inventory
-        .filter((v) => (!size || v.size === size) && (!color || v.color === color))
+        .filter(
+            (v) =>
+                (!size || v.size === size) &&
+                (!color || v.color === color) &&
+                (!height || v.height === height),
+        )
         .reduce((n, v) => n + (Number(v.stock) || 0), 0);
 }
 
@@ -107,7 +118,7 @@ export async function notifyBackInStock(
         let notified = 0;
         let failed = 0;
         for (const sub of subs) {
-            if (stockFor(inventory, product.stock, sub.size, sub.color) <= 0) continue;
+            if (stockFor(inventory, product.stock, sub.size, sub.color, sub.height) <= 0) continue;
             const locale = isLocale(sub.locale) ? sub.locale : "uk";
             const unsubUrl = `${env.SITE_URL}/api/stock-subscribe?unsub=${encodeURIComponent(sub.unsubToken)}`;
             const res = await sendEmail({
@@ -118,6 +129,7 @@ export async function notifyBackInStock(
                     productPath: `/p/${product.slug}`,
                     size: sub.size || null,
                     color: sub.color || null,
+                    height: sub.height || null,
                     unsubUrl,
                     locale,
                 }),

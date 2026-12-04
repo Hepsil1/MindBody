@@ -27,7 +27,11 @@ import {
 import { useTaxonomy, useVocab } from "../../../utils/site-settings";
 import { loadActiveTaxonomy } from "../../../utils/taxonomy-config.server";
 import { slugify } from "../../../utils/slugify";
-import { COLOR_LABELS, getColorHex, getColorLabel } from "../../../utils/colors";
+import { invKey, parseInvKey } from "../../../utils/variantKey";
+import { DEFAULT_HEIGHTS, formatHeight, normalizeHeight } from "../../../utils/height";
+import { ColorAdder } from "../../../components/admin/ColorAdder";
+import type { ColorHit } from "../../../utils/color-search";
+import { COLOR_LABELS, getColorHex, getColorLabel, isCustomColorCode } from "../../../utils/colors";
 import { SHOP_PAGE_OPTIONS } from "../../../utils/shop-pages";
 import { publishChecklist, publishBlockers } from "../../../utils/productQuality";
 import { fetchTranslationsMap, saveTranslations } from "../../../utils/translations.server";
@@ -42,6 +46,7 @@ interface FilterConfigData {
     categories: Record<string, string>; // slug -> label
     colors: Record<string, string>; // slug -> label
     sizes: string[];
+    heights?: string[];
 }
 
 interface ProductForm {
@@ -65,7 +70,9 @@ interface ProductForm {
     images: string[];
     colors: string[];
     sizes: string[];
-    inventory: Record<string, number>; // "color_size" -> quantity
+    /** heights (зріст) this product is sold in; empty = no height step */
+    heights: string[];
+    inventory: Record<string, number>; // "color_size[_height]" -> quantity
     familyId: string;
     showInCatalog: boolean;
     /**
@@ -97,6 +104,7 @@ const emptyForm: ProductForm = {
     images: [],
     colors: [],
     sizes: [],
+    heights: [],
     inventory: {},
     familyId: "",
     showInCatalog: true,
@@ -116,6 +124,7 @@ function parseJsonAdmin<T>(str: string | null | undefined, fallback: T): T {
 interface InventoryEntry {
     color?: string;
     size?: string;
+    height?: string | null;
     stock: number;
 }
 
@@ -190,7 +199,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
                 const inventoryMap: Record<string, number> = {};
                 if (Array.isArray(inventoryList)) {
                     inventoryList.forEach((item) => {
-                        inventoryMap[`${item.color}_${item.size}`] = item.stock;
+                        inventoryMap[invKey(`${item.color}`, `${item.size}`, item.height)] =
+                            item.stock;
                     });
                 }
 
@@ -222,6 +232,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
                     images: parseJsonAdmin<string[]>(p.images, []),
                     colors: parseJsonAdmin<string[]>(p.colors, []),
                     sizes: parseJsonAdmin<string[]>(p.sizes, []),
+                    heights: parseJsonAdmin<string[]>(p.heights, []),
                     inventory: inventoryMap,
                     imageColors,
                     familyId: p.familyId ?? "",
@@ -281,6 +292,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
                         showInCatalog: false,
                         status: "draft",
                         sizes: parseJsonAdmin<string[]>(base.sizes, []),
+                        heights: parseJsonAdmin<string[]>(base.heights, []),
                     };
                     const familySiblings = await prisma.product.findMany({
                         where: { familyId: baseFamily },
@@ -343,12 +355,16 @@ export async function action({ request, params }: ActionFunctionArgs) {
             const imagesArr = parseJsonAdmin<string[]>(formData.get("images") as string, []);
             const colorsArr = parseJsonAdmin<string[]>(formData.get("colors") as string, []);
             const sizesArr = parseJsonAdmin<string[]>(formData.get("sizes") as string, []);
+            const heightsArr = parseJsonAdmin<string[]>(formData.get("heights") as string, []);
             const cleanImages = Array.isArray(imagesArr)
                 ? imagesArr.filter((x) => typeof x === "string" && x.length > 0)
                 : [];
             const cleanColors = Array.isArray(colorsArr)
                 ? colorsArr.filter((x) => typeof x === "string")
                 : [];
+            const cleanHeights = (Array.isArray(heightsArr) ? heightsArr : [])
+                .map((h) => (typeof h === "string" ? normalizeHeight(h) : null))
+                .filter((h): h is string => !!h);
             const cleanSizes = Array.isArray(sizesArr)
                 ? sizesArr.filter((x) => typeof x === "string")
                 : [];
@@ -444,7 +460,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
             const cleanInventory = (Array.isArray(inventoryArr) ? inventoryArr : []).filter(
                 (v) =>
                     (!v.color || cleanColors.includes(v.color)) &&
-                    (!v.size || cleanSizes.includes(v.size)),
+                    (!v.size || cleanSizes.includes(v.size)) &&
+                    // a row carries a height only while the product is sold in heights,
+                    // and then every row must (otherwise it is an orphan of an old setup)
+                    (cleanHeights.length > 0
+                        ? !!v.height && cleanHeights.includes(v.height)
+                        : !v.height),
             );
             const hasVariants = cleanInventory.length > 0;
             const variantStock = cleanInventory.reduce((n, v) => n + (Number(v.stock) || 0), 0);
@@ -479,6 +500,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
             const images = JSON.stringify(cleanImages);
             const colors = JSON.stringify(cleanColors);
             const sizes = JSON.stringify(cleanSizes);
+            const heights = JSON.stringify(cleanHeights);
             const inventory = JSON.stringify(cleanInventory);
 
             // SEO slug — auto-generate from the name (preserve any existing one
@@ -505,6 +527,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
                     images,
                     colors,
                     sizes,
+                    heights,
                     inventory,
                     fabric,
                     sleeve,
@@ -529,6 +552,23 @@ export async function action({ request, params }: ActionFunctionArgs) {
                     });
                 } catch (e) {
                     console.error("Product translations save failed (non-fatal):", e);
+                }
+
+                // Own colours created in the form: their names go into the global
+                // filter config (merge only) so cards/cart/checkout can show them.
+                try {
+                    const wanted = parseJsonAdmin<Record<string, string>>(
+                        formData.get("customColors") as string,
+                        {},
+                    );
+                    const mine = Object.fromEntries(
+                        Object.entries(wanted ?? {}).filter(([code]) => cleanColors.includes(code)),
+                    );
+                    const { addCustomColorsToGlobal } =
+                        await import("../../../utils/customColors.server");
+                    await addCustomColorsToGlobal(mine);
+                } catch (e) {
+                    console.error("Custom colour save failed (non-fatal):", e);
                 }
 
                 // Per-colour galleries — invert the form's {url: color} map to
@@ -947,10 +987,49 @@ function AdminProductEdit() {
             ? `Заповніть: ${missingFields.join(", ")}`
             : `Для публікації: ${publishIssues.join(", ").toLowerCase()}`;
 
+    // Own colours made in this form ("#rrggbb" → name); saved with the product.
+    const [customAdded, setCustomAdded] = useState<Record<string, string>>({});
+    const [newHeight, setNewHeight] = useState("");
+    const [heightInputError, setHeightInputError] = useState<string | null>(null);
+    const addHeight = () => {
+        const h = normalizeHeight(newHeight);
+        if (!h) return setHeightInputError("Формат: 148-160 або 170");
+        setFormData((p) => {
+            if (p.heights.includes(h)) return p;
+            // same rule as toggling the first height on: per-size stock cannot be carried over
+            const inventory =
+                p.heights.length === 0
+                    ? Object.fromEntries(
+                          Object.entries(p.inventory).filter(
+                              ([key]) => parseInvKey(key, [h]).height !== null,
+                          ),
+                      )
+                    : p.inventory;
+            return { ...p, heights: [...p.heights, h], inventory };
+        });
+        setNewHeight("");
+        setHeightInputError(null);
+    };
+
+    /** a colour chosen in «Додати колір»: a shop-palette colour is just switched on; any other
+     *  becomes an own colour (its code is the hex) and its name is saved with the product. */
+    const pickColor = (hit: ColorHit) => {
+        if (!hit.palette) {
+            setCustomAdded((p) => ({
+                ...p,
+                [hit.code]: p[hit.code] ?? filterConfig?.colors?.[hit.code] ?? hit.label,
+            }));
+        }
+        setFormData((p) =>
+            p.colors.includes(hit.code) ? p : { ...p, colors: [...p.colors, hit.code] },
+        );
+    };
+
     const handleSave = () => {
         if (!canSave) return;
         const data = new FormData();
         data.append("intent", "save_product");
+        data.append("customColors", JSON.stringify(customAdded));
 
         // Append all simple fields
         Object.entries(formData).forEach(([key, value]) => {
@@ -959,10 +1038,8 @@ function AdminProductEdit() {
                 // and colors/sizes may themselves contain "_" (e.g.
                 // light_blue_M) — split on the FIRST underscore only.
                 const inventoryList = Object.entries(value).map(([id, stock]) => {
-                    const i = id.indexOf("_");
-                    const color = id.slice(0, i);
-                    const size = id.slice(i + 1);
-                    return { color, size, stock };
+                    const { color, size, height } = parseInvKey(id, formData.heights);
+                    return height ? { color, size, height, stock } : { color, size, stock };
                 });
                 data.append(key, JSON.stringify(inventoryList));
             } else if (key === "imageColors") {
@@ -991,7 +1068,7 @@ function AdminProductEdit() {
     }, [fetcher.data, navigate]);
 
     // Helpers
-    const toggleArrayItem = (field: "colors" | "sizes", item: string) => {
+    const toggleArrayItem = (field: "colors" | "sizes" | "heights", item: string) => {
         setFormData((prev) => {
             const current = prev[field];
             const removing = current.includes(item);
@@ -1003,14 +1080,21 @@ function AdminProductEdit() {
             if (removing) {
                 inventory = Object.fromEntries(
                     Object.entries(prev.inventory).filter(([key]) => {
-                        // `${color}_${size}` — split on the FIRST "_" so a
-                        // color/size containing "_" (light_blue_M) isn't
-                        // corrupted.
-                        const i = key.indexOf("_");
-                        const color = key.slice(0, i);
-                        const size = key.slice(i + 1);
-                        return field === "colors" ? color !== item : size !== item;
+                        // `${color}_${size}[_${height}]` — colour is before the FIRST "_"
+                        // so a colour/size containing "_" (light_blue_M) isn't corrupted.
+                        const v = parseInvKey(key, prev.heights);
+                        if (field === "colors") return v.color !== item;
+                        if (field === "sizes") return v.size !== item;
+                        return v.height !== item;
                     }),
+                );
+            } else if (field === "heights" && prev.heights.length === 0) {
+                // The product starts being sold in heights: stock that was counted per
+                // size alone cannot be assigned to a height, so it must be entered anew.
+                inventory = Object.fromEntries(
+                    Object.entries(prev.inventory).filter(
+                        ([key]) => parseInvKey(key, [item]).height !== null,
+                    ),
                 );
             }
             return { ...prev, [field]: newArray, inventory };
@@ -1031,7 +1115,13 @@ function AdminProductEdit() {
         const newInventory = { ...formData.inventory };
         formData.colors.forEach((c) => {
             formData.sizes.forEach((s) => {
-                newInventory[`${c}_${s}`] = qty;
+                if (formData.heights.length > 0) {
+                    formData.heights.forEach((h) => {
+                        newInventory[invKey(c, s, h)] = qty;
+                    });
+                } else {
+                    newInventory[invKey(c, s)] = qty;
+                }
             });
         });
         setFormData((p) => ({ ...p, inventory: newInventory }));
@@ -1400,6 +1490,7 @@ function AdminProductEdit() {
                                                 ),
                                             ),
                                             ...(filterConfig?.colors ?? {}),
+                                            ...customAdded,
                                         };
                                         const known = new Set(Object.keys(paletteColors));
                                         // UNION saved colors that aren't in this
@@ -1413,10 +1504,12 @@ function AdminProductEdit() {
                                             ),
                                             ...extras.map(
                                                 (c) =>
-                                                    [c, `${getColorLabel(c)} (поза каталогом)`] as [
-                                                        string,
-                                                        string,
-                                                    ],
+                                                    [
+                                                        c,
+                                                        isCustomColorCode(c)
+                                                            ? getColorLabel(c)
+                                                            : `${getColorLabel(c)} (поза каталогом)`,
+                                                    ] as [string, string],
                                             ),
                                         ];
                                         return entries.map(([key, label]) => (
@@ -1439,6 +1532,78 @@ function AdminProductEdit() {
                                         ));
                                     })()}
                                 </div>
+                                <div style={{ marginTop: 12 }}>
+                                    <ColorAdder onPick={pickColor} />
+                                </div>
+                                {formData.colors.some((c) => isCustomColorCode(c)) && (
+                                    <div
+                                        style={{
+                                            display: "flex",
+                                            flexWrap: "wrap",
+                                            gap: 8,
+                                            marginTop: 12,
+                                        }}
+                                    >
+                                        {formData.colors
+                                            .filter((c) => isCustomColorCode(c))
+                                            .map((c) => (
+                                                <span
+                                                    key={c}
+                                                    style={{
+                                                        display: "inline-flex",
+                                                        alignItems: "center",
+                                                        gap: 8,
+                                                        padding: "4px 8px 4px 6px",
+                                                        borderRadius: 999,
+                                                        border: "1px solid rgba(255,255,255,0.14)",
+                                                    }}
+                                                >
+                                                    <span
+                                                        style={{
+                                                            width: 18,
+                                                            height: 18,
+                                                            borderRadius: "50%",
+                                                            background: c,
+                                                            border: "1px solid rgba(255,255,255,0.3)",
+                                                        }}
+                                                    />
+                                                    <input
+                                                        className="form-input"
+                                                        aria-label={`Назва кольору ${c}`}
+                                                        title="Назву можна змінити — її бачать покупці"
+                                                        maxLength={40}
+                                                        value={
+                                                            customAdded[c] ??
+                                                            filterConfig?.colors?.[c] ??
+                                                            getColorLabel(c)
+                                                        }
+                                                        onChange={(e) =>
+                                                            setCustomAdded((p) => ({
+                                                                ...p,
+                                                                [c]: e.target.value,
+                                                            }))
+                                                        }
+                                                        style={{ width: 150, padding: "4px 8px" }}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        aria-label="Прибрати колір з товару"
+                                                        title="Прибрати з цього товару"
+                                                        onClick={() => toggleArrayItem("colors", c)}
+                                                        style={{
+                                                            background: "none",
+                                                            border: "none",
+                                                            color: "#ef4444",
+                                                            cursor: "pointer",
+                                                            fontSize: 13,
+                                                        }}
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                </span>
+                                            ))}
+                                    </div>
+                                )}
                             </div>
 
                             <div className="form-group">
@@ -1466,6 +1631,102 @@ function AdminProductEdit() {
                                         ));
                                     })()}
                                 </div>
+                            </div>
+
+                            <div className="form-group">
+                                <label className="form-label">
+                                    Доступний зріст (якщо один розмір — на різний зріст)
+                                </label>
+                                <div className="size-grid">
+                                    {(() => {
+                                        const palette = filterConfig?.heights ?? DEFAULT_HEIGHTS;
+                                        const known = new Set(palette);
+                                        const extras = formData.heights.filter(
+                                            (h) => !known.has(h),
+                                        );
+                                        return [...palette, ...extras].map((h: string) => (
+                                            <div
+                                                key={h}
+                                                onClick={() => toggleArrayItem("heights", h)}
+                                                className={`size-option ${formData.heights.includes(h) ? "active" : ""}`}
+                                            >
+                                                {formatHeight(h)}
+                                            </div>
+                                        ));
+                                    })()}
+                                </div>
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        flexWrap: "wrap",
+                                        gap: 8,
+                                        alignItems: "center",
+                                        marginTop: 10,
+                                    }}
+                                >
+                                    <input
+                                        className="form-input"
+                                        value={newHeight}
+                                        onChange={(e) => {
+                                            setNewHeight(e.target.value);
+                                            setHeightInputError(null);
+                                        }}
+                                        onKeyDown={(e) => {
+                                            if (e.key === "Enter") {
+                                                e.preventDefault();
+                                                addHeight();
+                                            }
+                                        }}
+                                        aria-label="Свій зріст"
+                                        placeholder="Свій зріст: 140-152"
+                                        maxLength={9}
+                                        style={{ width: 170 }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={addHeight}
+                                        style={{
+                                            fontSize: "12px",
+                                            color: "var(--ad-primary)",
+                                            background: "transparent",
+                                            border: "none",
+                                            cursor: "pointer",
+                                            fontWeight: 600,
+                                            whiteSpace: "nowrap",
+                                        }}
+                                    >
+                                        + Додати зріст
+                                    </button>
+                                    {heightInputError && (
+                                        <span style={{ fontSize: 12, color: "#fbbf24" }}>
+                                            {heightInputError}
+                                        </span>
+                                    )}
+                                </div>
+                                {formData.heights.length > 0 ? (
+                                    <p
+                                        style={{
+                                            margin: "10px 0 0",
+                                            fontSize: 12,
+                                            color: "#94a3b8",
+                                        }}
+                                    >
+                                        Залишок рахується окремо для кожного поєднання колір ×
+                                        розмір × зріст. Покупець спочатку обирає розмір, потім
+                                        зріст.
+                                    </p>
+                                ) : (
+                                    <p
+                                        style={{
+                                            margin: "10px 0 0",
+                                            fontSize: 12,
+                                            color: "#64748b",
+                                        }}
+                                    >
+                                        Не обрано — зріст не питатимемо, залишок рахується як
+                                        раніше.
+                                    </p>
+                                )}
                             </div>
 
                             {formData.colors.length > 0 && formData.sizes.length > 0 ? (
@@ -1514,71 +1775,87 @@ function AdminProductEdit() {
                                         <table className="inv-table">
                                             <tbody>
                                                 {formData.colors.map((color) =>
-                                                    formData.sizes.map((size) => {
-                                                        const key = `${color}_${size}`;
-                                                        return (
-                                                            <tr key={key}>
-                                                                <td
-                                                                    style={{
-                                                                        display: "flex",
-                                                                        alignItems: "center",
-                                                                        gap: "10px",
-                                                                    }}
-                                                                >
-                                                                    <div
+                                                    formData.sizes.flatMap((size) =>
+                                                        (formData.heights.length > 0
+                                                            ? formData.heights
+                                                            : [""]
+                                                        ).map((height) => {
+                                                            const key = invKey(color, size, height);
+                                                            return (
+                                                                <tr key={key}>
+                                                                    <td
                                                                         style={{
-                                                                            width: "12px",
-                                                                            height: "12px",
-                                                                            borderRadius: "50%",
-                                                                            background:
-                                                                                getColorHex(color),
-                                                                            border: "1px solid rgba(255,255,255,0.2)",
+                                                                            display: "flex",
+                                                                            alignItems: "center",
+                                                                            gap: "10px",
                                                                         }}
-                                                                    ></div>
-                                                                    <span
-                                                                        style={{ fontWeight: 500 }}
                                                                     >
-                                                                        {filterConfig?.colors?.[
-                                                                            color
-                                                                        ] ||
-                                                                            getColorLabel(
-                                                                                color,
-                                                                            )}{" "}
-                                                                        / {size}
-                                                                    </span>
-                                                                </td>
-                                                                <td
-                                                                    style={{
-                                                                        width: "100px",
-                                                                        textAlign: "right",
-                                                                    }}
-                                                                >
-                                                                    <input
-                                                                        type="number"
-                                                                        className="inv-input"
-                                                                        value={
-                                                                            formData.inventory[
-                                                                                key
-                                                                            ] || 0
-                                                                        }
-                                                                        onChange={(e) =>
-                                                                            setFormData((p) => ({
-                                                                                ...p,
-                                                                                inventory: {
-                                                                                    ...p.inventory,
-                                                                                    [key]:
-                                                                                        parseInt(
-                                                                                            e.target
-                                                                                                .value,
-                                                                                        ) || 0,
-                                                                                },
-                                                                            }))
-                                                                        }
-                                                                    />
-                                                                </td>
-                                                            </tr>
-                                                        );
-                                                    }),
+                                                                        <div
+                                                                            style={{
+                                                                                width: "12px",
+                                                                                height: "12px",
+                                                                                borderRadius: "50%",
+                                                                                background:
+                                                                                    getColorHex(
+                                                                                        color,
+                                                                                    ),
+                                                                                border: "1px solid rgba(255,255,255,0.2)",
+                                                                            }}
+                                                                        ></div>
+                                                                        <span
+                                                                            style={{
+                                                                                fontWeight: 500,
+                                                                            }}
+                                                                        >
+                                                                            {filterConfig?.colors?.[
+                                                                                color
+                                                                            ] ||
+                                                                                getColorLabel(
+                                                                                    color,
+                                                                                )}{" "}
+                                                                            / {size}
+                                                                            {height
+                                                                                ? ` / ${formatHeight(height)}`
+                                                                                : ""}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td
+                                                                        style={{
+                                                                            width: "100px",
+                                                                            textAlign: "right",
+                                                                        }}
+                                                                    >
+                                                                        <input
+                                                                            type="number"
+                                                                            className="inv-input"
+                                                                            value={
+                                                                                formData.inventory[
+                                                                                    key
+                                                                                ] || 0
+                                                                            }
+                                                                            onChange={(e) =>
+                                                                                setFormData(
+                                                                                    (p) => ({
+                                                                                        ...p,
+                                                                                        inventory: {
+                                                                                            ...p.inventory,
+                                                                                            [key]:
+                                                                                                parseInt(
+                                                                                                    e
+                                                                                                        .target
+                                                                                                        .value,
+                                                                                                ) ||
+                                                                                                0,
+                                                                                        },
+                                                                                    }),
+                                                                                )
+                                                                            }
+                                                                        />
+                                                                    </td>
+                                                                </tr>
+                                                            );
+                                                        }),
+                                                    ),
                                                 )}
                                             </tbody>
                                         </table>

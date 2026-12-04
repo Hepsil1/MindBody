@@ -43,6 +43,7 @@ export async function action({ request }: { request: Request }) {
     const price = str(b.price, 20);
     const size = str(b.size, 50);
     const color = str(b.color, 50);
+    const height = str(b.height, 20);
 
     // Phone is the one required field (mirrors the client's phone.length < 10 gate).
     if (phone.replace(/\D/g, "").length < 10) {
@@ -65,6 +66,7 @@ export async function action({ request }: { request: Request }) {
             productName ? `📦 ${productName}` : null,
             price ? `💰 ${price} ₴` : null,
             size ? `📏 Розмір: ${size}` : null,
+            height ? `📐 Зріст: ${height} см` : null,
             color ? `🎨 Колір: ${color}` : null,
             `👤 Ім'я: ${name || "Не вказано"}`,
             `📞 Телефон: ${phone}`,

@@ -37,6 +37,9 @@ model Product {
   // gracefully instead of going blank.
   colorImages        String?
   sizes              String?
+  // Heights (зріст) the garment is sold in, e.g. ["148-160","158-170"]. A size can come in
+  // several heights; when this is non-empty, stock is kept per colour × size × height.
+  heights            String?
   inventory          String?
   shopPageSlug       String?
   // SEO fields — optional, fall back to name/description if empty
@@ -158,6 +161,7 @@ model OrderItem {
   price     Decimal
   size      String?
   color     String?
+  height    String?
   order     Order   @relation(fields: [orderId], references: [id])
   product   Product @relation(fields: [productId], references: [id])
 
@@ -321,6 +325,7 @@ model StockSubscription {
   productId  String
   size       String
   color      String    @default("")
+  height     String    @default("")
   email      String
   locale     String    @default("uk")
   status     String    @default("active")
@@ -329,6 +334,6 @@ model StockSubscription {
   createdAt  DateTime  @default(now())
   product    Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  @@unique([productId, size, color, email])
+  @@unique([productId, size, color, height, email])
   @@index([productId, status])
 }

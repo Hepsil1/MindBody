@@ -3,11 +3,13 @@
 
 /**
  * One row of the inventory JSON array stored on Product.inventory.
- * Variants are keyed by the {size,color} pair.
+ * Variants are keyed by the {size,color,height} triple (height optional).
  */
 export interface InventoryVariant {
     size?: string | null;
     color?: string | null;
+    /** height (зріст), e.g. "158-170"; absent on products sold without heights */
+    height?: string | null;
     stock?: number;
 }
 
@@ -43,4 +45,6 @@ export interface RelatedProductCard {
  */
 export interface FilterConfigData {
     colors: Record<string, string>;
+    /** heights (зріст) offered by default, e.g. "148-160" */
+    heights?: string[];
 }

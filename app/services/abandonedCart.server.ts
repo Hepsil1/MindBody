@@ -4,6 +4,7 @@ export interface CartLeadItem {
     productId: string;
     name?: string;
     size?: string | null;
+    height?: string | null;
     color?: string | null;
     quantity: number;
     price?: number;
@@ -37,6 +38,7 @@ export async function upsertCartLead(input: UpsertCartLeadInput) {
         productId: String(i.productId),
         name: i.name,
         size: i.size || null,
+        height: i.height || null,
         color: i.color || null,
         quantity: i.quantity || 1,
     }));

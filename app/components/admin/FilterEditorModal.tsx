@@ -13,6 +13,9 @@ import {
     type SubcategoryDef,
 } from "../../utils/taxonomy";
 import { getColorHex, getColorLabel } from "../../utils/colors";
+import { ColorAdder } from "./ColorAdder";
+import { formatHeight, normalizeHeight } from "../../utils/height";
+import type { ColorHit } from "../../utils/color-search";
 import { FilePickerField } from "./FilePickerField";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useModalA11y } from "./useModalA11y";
@@ -445,6 +448,23 @@ export function FilterEditorModal({
             delete next[key];
             return { ...prev, colors: next };
         });
+    // «Додати колір»: any colour typed by name (en/ru/uk) or code. A shop-palette colour is
+    // switched on; anything else is saved under its hex code with the chosen name.
+    const pickColor = (hit: ColorHit) =>
+        setData((prev) => ({
+            ...prev,
+            colors: { ...prev.colors, [hit.code]: prev.colors[hit.code] ?? hit.label },
+        }));
+    const [newHeight, setNewHeight] = useState("");
+    const [heightError, setHeightError] = useState<string | null>(null);
+    const addHeight = () => {
+        const h = normalizeHeight(newHeight);
+        if (!h) return setHeightError("Формат: 148-160 або 170");
+        if ((data?.heights || []).includes(h)) return setHeightError("Такий зріст уже є.");
+        setData((prev) => ({ ...prev, heights: [...(prev.heights || []), h] }));
+        setNewHeight("");
+        setHeightError(null);
+    };
     const [newSize, setNewSize] = useState("");
     const addSize = () => {
         if (!newSize.trim()) return;
@@ -1017,6 +1037,9 @@ export function FilterEditorModal({
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                         {PALETTE.map((code) => colorChip(code))}
                     </div>
+                    <div style={{ marginTop: 16 }}>
+                        <ColorAdder onPick={pickColor} />
+                    </div>
                     {(() => {
                         const extras = Object.entries(data.colors).filter(
                             ([k]) => !PALETTE.includes(k),
@@ -1024,7 +1047,7 @@ export function FilterEditorModal({
                         return extras.length === 0 ? null : (
                             <div style={{ marginTop: 14 }}>
                                 <div style={{ fontSize: 11, color: "#64748b", marginBottom: 6 }}>
-                                    Інші збережені кольори (поза палітрою):
+                                    Ваші кольори та інші збережені (поза палітрою):
                                 </div>
                                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                                     {extras.map(([k, v]) => extraColorChip(k, v))}
@@ -1227,6 +1250,94 @@ export function FilterEditorModal({
                         <button onClick={addSize} style={sPrimaryBtn}>
                             Додати
                         </button>
+                    </div>
+                </div>
+                {/* Heights (зріст) — a size can come in several heights; products opt in */}
+                <div style={{ marginTop: 32 }}>
+                    {sectionTitle("Зріст")}
+                    <p
+                        style={{
+                            color: "#64748b",
+                            fontSize: 13,
+                            margin: "-6px 0 14px",
+                            lineHeight: 1.5,
+                        }}
+                    >
+                        Один розмір може йти на різний зріст (напр. XS-S для 148–160, 158–170 або
+                        168–180 см). Тут — зрости, які пропонуються в картці товару; у самому товарі
+                        обираєте, на які зрости він шиється, і залишок рахується окремо для кожного.
+                        Покупець після розміру обирає зріст.
+                    </p>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+                        {(data.heights || []).map((h, idx) => (
+                            <div
+                                key={`${h}-${idx}`}
+                                style={{
+                                    ...sCard,
+                                    padding: "8px 12px",
+                                    borderRadius: 12,
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 10,
+                                }}
+                            >
+                                <span style={{ color: "#fff", fontSize: 14, fontWeight: 600 }}>
+                                    {formatHeight(h)}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setData((prev) => ({
+                                            ...prev,
+                                            heights: (prev.heights || []).filter(
+                                                (_, i) => i !== idx,
+                                            ),
+                                        }))
+                                    }
+                                    aria-label="Видалити зріст"
+                                    style={{
+                                        background: "none",
+                                        border: "none",
+                                        color: "#ef4444",
+                                        cursor: "pointer",
+                                        fontSize: 12,
+                                    }}
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                    <div
+                        style={{
+                            background: "rgba(94,234,212,0.05)",
+                            padding: 14,
+                            borderRadius: 14,
+                            border: "1px dashed rgba(94,234,212,0.3)",
+                            display: "flex",
+                            gap: 12,
+                            flexWrap: "wrap",
+                            alignItems: "center",
+                        }}
+                    >
+                        <input
+                            placeholder="Новий зріст (напр. 178-190)"
+                            value={newHeight}
+                            onChange={(e) => {
+                                setNewHeight(e.target.value);
+                                setHeightError(null);
+                            }}
+                            onKeyDown={(e) => e.key === "Enter" && addHeight()}
+                            style={{ ...sInput, flex: "1 1 180px" }}
+                        />
+                        <button onClick={addHeight} style={sPrimaryBtn}>
+                            Додати
+                        </button>
+                        {heightError && (
+                            <span style={{ fontSize: 12, color: "#fbbf24", flexBasis: "100%" }}>
+                                {heightError}
+                            </span>
+                        )}
                     </div>
                 </div>
             </div>

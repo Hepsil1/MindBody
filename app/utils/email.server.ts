@@ -17,6 +17,7 @@ import { env } from "./env.server";
 import { logger } from "./logger.server";
 import { prisma } from "../db.server";
 import { HTML_LANG, localizePath, type Locale } from "../i18n/config";
+import { formatHeight } from "./height";
 
 const apiKey = env.RESEND_API_KEY;
 // KNOWN LOOSE END (2026-06-26 domain retirement): still saleid.icu on purpose.
@@ -131,6 +132,7 @@ interface EmailStrings {
     colQty: string;
     colSum: string;
     sizeLabel: string;
+    heightLabel: string;
     colorLabel: string;
     totalDue: string;
     deliveryLabel: string;
@@ -160,6 +162,7 @@ const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
         colQty: "К-сть",
         colSum: "Сума",
         sizeLabel: "Розмір",
+        heightLabel: "Зріст",
         colorLabel: "Колір",
         totalDue: "До сплати",
         deliveryLabel: "Доставка",
@@ -199,6 +202,7 @@ const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
         colQty: "Qty",
         colSum: "Total",
         sizeLabel: "Size",
+        heightLabel: "Height",
         colorLabel: "Color",
         totalDue: "Total due (UAH)",
         deliveryLabel: "Delivery",
@@ -238,6 +242,7 @@ const EMAIL_STRINGS: Record<Locale, EmailStrings> = {
         colQty: "Кол-во",
         colSum: "Сумма",
         sizeLabel: "Размер",
+        heightLabel: "Рост",
         colorLabel: "Цвет",
         totalDue: "К оплате (грн)",
         deliveryLabel: "Доставка",
@@ -343,6 +348,7 @@ export interface OrderEmailItem {
     quantity: number;
     price: number;
     size?: string;
+    height?: string;
     color?: string;
     image?: string;
 }
@@ -376,7 +382,8 @@ export function renderOrderConfirmation(data: OrderEmailData): string {
             <div style="font-weight:600;">${esc(it.name)}</div>
             <div style="color:#888; font-size:13px; margin-top:2px;">
               ${it.size ? `${S.sizeLabel}: ${esc(it.size)}` : ""}
-              ${it.size && it.color ? " · " : ""}
+              ${it.height ? `${it.size ? " · " : ""}${S.heightLabel}: ${esc(formatHeight(it.height, locale === "en" ? "cm" : "см"))}` : ""}
+              ${(it.size || it.height) && it.color ? " · " : ""}
               ${it.color ? `${S.colorLabel}: ${esc(it.color)}` : ""}
             </div>
           </td>
@@ -709,12 +716,20 @@ export function renderBackInStock(data: {
     productName: string;
     productPath: string; // unlocalized, e.g. /p/kombinezon-wings
     size?: string | null;
+    height?: string | null;
     color?: string | null;
     unsubUrl: string;
     locale: Locale;
 }): string {
     const S = BACK_IN_STOCK_STRINGS[data.locale];
-    const variant = [data.size, data.color].filter(Boolean).map(esc).join(" / ");
+    const variant = [
+        data.size,
+        data.height ? formatHeight(data.height, data.locale === "en" ? "cm" : "см") : "",
+        data.color,
+    ]
+        .filter(Boolean)
+        .map(esc)
+        .join(" / ");
     const bodyHtml = `
         <p style="font-size:16px; line-height:1.6; color:#1a1a1a; margin:0 0 16px;">
             ${S.body(esc(data.productName), variant)}

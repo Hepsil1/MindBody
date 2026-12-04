@@ -1,4 +1,4 @@
-import { getColorHex as paletteHex } from "../utils/colors";
+import { getColorHex as paletteHex, getColorLabel as paletteLabel } from "../utils/colors";
 import {
     useLoaderData,
     useSearchParams,
@@ -10,6 +10,7 @@ import { useToast } from "../components/Toast";
 import ReviewsSection from "../components/ReviewsSection";
 import CompleteTheLook from "../components/CompleteTheLook";
 import BackInStockForm from "../components/BackInStockForm";
+import { formatHeight } from "../utils/height";
 import { getCompleteTheLook } from "../utils/completeTheLook.server";
 import { trackViewItem, trackAddToCart } from "../utils/analytics.client";
 import { prisma } from "../db.server";
@@ -222,6 +223,8 @@ interface ProductDetailData {
     /** Per-colour gallery override; colours absent here fall back to `images`. */
     colorImages: Record<string, string[]>;
     sizes: string[];
+    /** heights (зріст) the garment is sold in; empty = no height step */
+    heights: string[];
     inventory: InventoryVariant[];
     status: string;
     is_new: boolean;
@@ -262,6 +265,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
                     images: true,
                     colors: true,
                     sizes: true,
+                    heights: true,
                     inventory: true,
                     familyId: true,
                     showInCatalog: true,
@@ -338,6 +342,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
                     availableSizes.size > 0
                         ? Array.from(availableSizes)
                         : parseJson<string[]>(p.sizes, []),
+                heights: parseJson<string[]>(p.heights, []),
                 inventory,
                 status: p.status,
                 is_new: isNew,
@@ -541,6 +546,11 @@ function ProductDetailView() {
     // State
     const { showToast } = useToast();
     const [selectedSize, setSelectedSize] = useState<string>("");
+    const [selectedHeight, setSelectedHeight] = useState<string>("");
+    const [heightError, setHeightError] = useState(false);
+    const [heightFlash, setHeightFlash] = useState(false);
+    const heightsGroupRef = useRef<HTMLDivElement | null>(null);
+    const needsHeight = (product.heights?.length ?? 0) > 0;
     // Honour ?color= from a catalog swatch click so the PDP opens already
     // switched to that colour's gallery; fall back to the first colour.
     const [searchParams] = useSearchParams();
@@ -633,12 +643,16 @@ function ProductDetailView() {
     }, [quickBuyOpen, zoomOpen]);
 
     // Helper: Get stock for a specific size/color combination
-    const getVariantStock = (size: string, color: string): number => {
+    // With heights, one size/colour has several rows (one per height): without a
+    // height picked the stock is their sum, with one picked it is that row.
+    const getVariantStock = (size: string, color: string, height?: string): number => {
         if (!product.inventory || !Array.isArray(product.inventory)) return 0;
-        const variant = product.inventory.find(
-            (v: InventoryVariant) => v.size === size && v.color === color,
-        );
-        return variant?.stock || 0;
+        return product.inventory
+            .filter(
+                (v: InventoryVariant) =>
+                    v.size === size && v.color === color && (!height || v.height === height),
+            )
+            .reduce((n: number, v: InventoryVariant) => n + (v.stock || 0), 0);
     };
 
     // Helper: Check if a color is available for the selected size.
@@ -652,9 +666,12 @@ function ProductDetailView() {
         if (!product.inventory?.length) return true;
         if (!selectedSize)
             return product.inventory.some(
-                (v: InventoryVariant) => v.color === color && (v.stock ?? 0) > 0,
+                (v: InventoryVariant) =>
+                    v.color === color &&
+                    (!selectedHeight || v.height === selectedHeight) &&
+                    (v.stock ?? 0) > 0,
             );
-        return getVariantStock(selectedSize, color) > 0;
+        return getVariantStock(selectedSize, color, selectedHeight) > 0;
     };
 
     // Helper: Check if a size is available for the selected color (same
@@ -663,13 +680,28 @@ function ProductDetailView() {
         if (!product.inventory?.length) return true;
         if (!selectedColor)
             return product.inventory.some(
-                (v: InventoryVariant) => v.size === size && (v.stock ?? 0) > 0,
+                (v: InventoryVariant) =>
+                    v.size === size &&
+                    (!selectedHeight || v.height === selectedHeight) &&
+                    (v.stock ?? 0) > 0,
             );
-        return getVariantStock(size, selectedColor) > 0;
+        return getVariantStock(size, selectedColor, selectedHeight) > 0;
+    };
+
+    // A height is available when some row of the current size/colour has stock in it.
+    const isHeightAvailable = (height: string): boolean => {
+        if (!product.inventory?.length) return true;
+        return product.inventory.some(
+            (v: InventoryVariant) =>
+                v.height === height &&
+                (!selectedSize || v.size === selectedSize) &&
+                (!selectedColor || v.color === selectedColor) &&
+                (v.stock ?? 0) > 0,
+        );
     };
 
     // Current selection stock
-    const currentStock = getVariantStock(selectedSize, selectedColor);
+    const currentStock = getVariantStock(selectedSize, selectedColor, selectedHeight);
     const hasAnyStock =
         !product.inventory?.length ||
         product.inventory.some((v: InventoryVariant) => (v.stock ?? 0) > 0);
@@ -682,6 +714,8 @@ function ProductDetailView() {
     const isInStock = selectedSize
         ? currentStock > 0 || product.inventory?.length === 0
         : hasColorStock && hasAnyStock;
+    // Size picked, height not yet: it is buyable if any height of it is in stock.
+    const heightPending = needsHeight && !selectedHeight;
 
     const toggleAccordion = (id: string) => {
         setOpenAccordion(openAccordion === id ? null : id);
@@ -711,6 +745,24 @@ function ProductDetailView() {
             return;
         }
 
+        if (heightPending) {
+            const node = heightsGroupRef.current;
+            if (node) {
+                const prefersReduced =
+                    typeof window !== "undefined" &&
+                    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                node.scrollIntoView({
+                    behavior: prefersReduced ? "auto" : "smooth",
+                    block: "center",
+                });
+                setHeightFlash(true);
+                setHeightError(true);
+                node.focus({ preventScroll: true });
+                setTimeout(() => setHeightFlash(false), 900);
+            }
+            return;
+        }
+
         // Check stock availability
         if (product.inventory?.length > 0 && !isInStock) {
             showToast(t("Вибачте, цієї комбінації немає в наявності"), "error");
@@ -725,6 +777,7 @@ function ProductDetailView() {
             // not the generic product cover (per-colour variants feature).
             image: galleryImages[0] || product.images[0],
             size: selectedSize,
+            height: selectedHeight || undefined,
             color: selectedColor,
             quantity: 1,
         });
@@ -736,7 +789,9 @@ function ProductDetailView() {
             name: product.name,
             price: product.price,
             category: product.category,
-            variant: [selectedSize, selectedColor].filter(Boolean).join("/") || undefined,
+            variant:
+                [selectedSize, selectedHeight, selectedColor].filter(Boolean).join("/") ||
+                undefined,
             quantity: 1,
         });
 
@@ -788,7 +843,7 @@ function ProductDetailView() {
         } else showToast(t("Вже у списку"), "info");
     };
 
-    const getColorLabel = (code: string) => filterConfig?.colors?.[code] || code;
+    const getColorLabel = (code: string) => filterConfig?.colors?.[code] || paletteLabel(code);
     const getColorHex = (code: string) =>
         (code && typeof code === "string" ? paletteHex(code) : code) || code;
 
@@ -1265,6 +1320,20 @@ function ProductDetailView() {
                                                             onClick={() => {
                                                                 setSelectedSize(size);
                                                                 setSizeError(false);
+                                                                // A height that this size doesn't come in is dropped.
+                                                                if (
+                                                                    selectedHeight &&
+                                                                    product.inventory.length > 0 &&
+                                                                    !product.inventory.some(
+                                                                        (v: InventoryVariant) =>
+                                                                            v.size === size &&
+                                                                            v.height ===
+                                                                                selectedHeight &&
+                                                                            (v.stock ?? 0) > 0,
+                                                                    )
+                                                                ) {
+                                                                    setSelectedHeight("");
+                                                                }
                                                                 // If the current colour isn't in stock
                                                                 // for this size, switch to one that is —
                                                                 // otherwise a buyable item wrongly reads
@@ -1303,6 +1372,62 @@ function ProductDetailView() {
                                             )}
                                         </div>
                                     )}
+
+                                    {needsHeight && (
+                                        <div
+                                            className={`selector-group${heightFlash ? " is-pulse" : ""}`}
+                                            ref={heightsGroupRef}
+                                            tabIndex={-1}
+                                            style={{
+                                                outline: "none",
+                                                transition:
+                                                    "box-shadow 0.3s ease, background 0.3s ease",
+                                                boxShadow: heightFlash
+                                                    ? "0 0 0 3px var(--color-primary)"
+                                                    : undefined,
+                                                borderRadius: heightFlash ? "12px" : undefined,
+                                            }}
+                                        >
+                                            <div className="group-head">
+                                                <span className="selector-label">{t("Зріст")}</span>
+                                            </div>
+                                            <div
+                                                className="size-options"
+                                                role="radiogroup"
+                                                aria-label={t("Зріст")}
+                                            >
+                                                {product.heights.map((h: string) => {
+                                                    const available = isHeightAvailable(h);
+                                                    return (
+                                                        <button
+                                                            key={h}
+                                                            type="button"
+                                                            role="radio"
+                                                            aria-checked={selectedHeight === h}
+                                                            aria-label={
+                                                                available
+                                                                    ? `${t("Зріст")} ${formatHeight(h, t("см"))}`
+                                                                    : `${t("Зріст")} ${formatHeight(h, t("см"))}, ${t("немає в наявності")}`
+                                                            }
+                                                            className={`size-chip ${selectedHeight === h ? "selected" : ""} ${!available ? "unavailable" : ""}`}
+                                                            onClick={() => {
+                                                                setSelectedHeight(h);
+                                                                setHeightError(false);
+                                                            }}
+                                                            disabled={!available}
+                                                        >
+                                                            {formatHeight(h, t("см"))}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                            {heightError && (
+                                                <p role="alert" className="selector-error">
+                                                    {t("Спершу оберіть зріст")}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Stock indicator — enhanced urgency.
@@ -1310,53 +1435,56 @@ function ProductDetailView() {
                                 from ≤3 to ≤5 for earlier scarcity messaging.
                                 Last-piece state distinguishes singular item
                                 so the urgency tier reads correctly. */}
-                                {selectedSize && selectedColor && product.inventory?.length > 0 && (
-                                    <div
-                                        className={`stock-indicator ${isInStock ? (currentStock <= 5 ? "stock-indicator--low" : "stock-indicator--ok") : "stock-indicator--out"}`}
-                                        aria-live="polite"
-                                    >
-                                        {isInStock ? (
-                                            currentStock <= 5 ? (
-                                                currentStock <= 2 ? (
-                                                    <div
-                                                        className="scarcity-badge-luxury"
-                                                        role="status"
-                                                        aria-live="polite"
-                                                    >
-                                                        <span
-                                                            className="scarcity-badge-luxury__dot"
-                                                            aria-hidden="true"
-                                                        ></span>
-                                                        <span>
-                                                            {currentStock === 1
-                                                                ? t(
-                                                                      "Останній екземпляр у розмірі {size}",
-                                                                      { size: selectedSize },
-                                                                  )
-                                                                : t(
-                                                                      "Залишилось лише {n} одиниці у розмірі {size}",
-                                                                      {
-                                                                          n: currentStock,
-                                                                          size: selectedSize,
-                                                                      },
-                                                                  )}
+                                {selectedSize &&
+                                    selectedColor &&
+                                    !heightPending &&
+                                    product.inventory?.length > 0 && (
+                                        <div
+                                            className={`stock-indicator ${isInStock ? (currentStock <= 5 ? "stock-indicator--low" : "stock-indicator--ok") : "stock-indicator--out"}`}
+                                            aria-live="polite"
+                                        >
+                                            {isInStock ? (
+                                                currentStock <= 5 ? (
+                                                    currentStock <= 2 ? (
+                                                        <div
+                                                            className="scarcity-badge-luxury"
+                                                            role="status"
+                                                            aria-live="polite"
+                                                        >
+                                                            <span
+                                                                className="scarcity-badge-luxury__dot"
+                                                                aria-hidden="true"
+                                                            ></span>
+                                                            <span>
+                                                                {currentStock === 1
+                                                                    ? t(
+                                                                          "Останній екземпляр у розмірі {size}",
+                                                                          { size: selectedSize },
+                                                                      )
+                                                                    : t(
+                                                                          "Залишилось лише {n} одиниці у розмірі {size}",
+                                                                          {
+                                                                              n: currentStock,
+                                                                              size: selectedSize,
+                                                                          },
+                                                                      )}
+                                                            </span>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="stock-indicator__count">
+                                                            {t("Залишилось {n} шт", {
+                                                                n: currentStock,
+                                                            })}
                                                         </span>
-                                                    </div>
+                                                    )
                                                 ) : (
-                                                    <span className="stock-indicator__count">
-                                                        {t("Залишилось {n} шт", {
-                                                            n: currentStock,
-                                                        })}
-                                                    </span>
+                                                    t("✓ В наявності: {n} шт", { n: currentStock })
                                                 )
                                             ) : (
-                                                t("✓ В наявності: {n} шт", { n: currentStock })
-                                            )
-                                        ) : (
-                                            t("✕ Немає в наявності")
-                                        )}
-                                    </div>
-                                )}
+                                                t("✕ Немає в наявності")
+                                            )}
+                                        </div>
+                                    )}
 
                                 {/* Trust badges — shipping & returns */}
                                 <div className="trust-badges-inline">
@@ -1432,7 +1560,10 @@ function ProductDetailView() {
                                         className={`btn-primary-add${justAdded ? " is-added" : ""}`}
                                         onClick={addToCart}
                                         disabled={!isInStock && product.inventory?.length > 0}
-                                        aria-disabled={product.sizes.length > 0 && !selectedSize}
+                                        aria-disabled={
+                                            (product.sizes.length > 0 && !selectedSize) ||
+                                            heightPending
+                                        }
                                         aria-live="polite"
                                         style={{
                                             opacity:
@@ -1449,7 +1580,9 @@ function ProductDetailView() {
                                                 ? t("Немає в наявності")
                                                 : product.sizes.length > 0 && !selectedSize
                                                   ? t("Оберіть розмір")
-                                                  : t("Додати в кошик")}
+                                                  : heightPending
+                                                    ? t("Оберіть зріст")
+                                                    : t("Додати в кошик")}
                                         </CtaSwap>
                                     </button>
                                     <button
@@ -1494,6 +1627,7 @@ function ProductDetailView() {
                                     <BackInStockForm
                                         productId={product.id}
                                         size={selectedSize || ""}
+                                        height={selectedHeight || ""}
                                         color={selectedColor}
                                     />
                                 )}
@@ -1537,6 +1671,9 @@ function ProductDetailView() {
                                             <p className="quick-buy-modal__product">
                                                 {product.name} &mdash; {money(product.price)}
                                                 {selectedSize ? ` · ${selectedSize}` : ""}
+                                                {selectedHeight
+                                                    ? ` · ${formatHeight(selectedHeight, t("см"))}`
+                                                    : ""}
                                                 {selectedColor ? ` · ${selectedColor}` : ""}
                                             </p>
                                             <input
@@ -1580,6 +1717,7 @@ function ProductDetailView() {
                                                                     productName: product.name,
                                                                     price: product.price,
                                                                     size: selectedSize,
+                                                                    height: selectedHeight,
                                                                     color: selectedColor,
                                                                 }),
                                                             },
@@ -1764,7 +1902,7 @@ function ProductDetailView() {
                         className={`mobile-sticky-cta__btn${justAdded ? " is-added" : ""}`}
                         onClick={addToCart}
                         disabled={!isInStock && product.inventory?.length > 0}
-                        aria-disabled={product.sizes.length > 0 && !selectedSize}
+                        aria-disabled={(product.sizes.length > 0 && !selectedSize) || heightPending}
                         aria-live="polite"
                         tabIndex={isPrimaryCtaVisible ? -1 : 0}
                     >
@@ -1773,7 +1911,9 @@ function ProductDetailView() {
                                 ? t("Немає в наявності")
                                 : product.sizes.length > 0 && !selectedSize
                                   ? t("Оберіть розмір")
-                                  : `${t("Додати в кошик")} · ${money(product.price)}`}
+                                  : heightPending
+                                    ? t("Оберіть зріст")
+                                    : `${t("Додати в кошик")} · ${money(product.price)}`}
                         </CtaSwap>
                     </button>
                 </div>

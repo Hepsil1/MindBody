@@ -41,6 +41,7 @@ export interface CreateOrderItemInput {
     quantity: number;
     size?: string | null;
     color?: string | null;
+    height?: string | null;
 }
 
 export interface CreateOrderInput {
@@ -58,6 +59,7 @@ export interface ValidOrderLine {
     quantity: number;
     size: string | null;
     color: string | null;
+    height: string | null;
 }
 
 export interface OrderEmailPayload {
@@ -172,6 +174,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
             quantity: qty,
             size: item.size ?? null,
             color: item.color ?? null,
+            height: item.height || null,
         });
     }
 
@@ -287,6 +290,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
                                 price: i.price,
                                 size: i.size,
                                 color: i.color,
+                                height: i.height,
                             })),
                         },
                     },
@@ -422,12 +426,18 @@ export async function cancelOrder(
     await prisma.$transaction(async (tx) => {
         const items = await tx.orderItem.findMany({
             where: { orderId },
-            select: { productId: true, quantity: true, size: true, color: true },
+            select: { productId: true, quantity: true, size: true, color: true, height: true },
         });
         for (const it of items) {
             await restoreForCancelTx(
                 tx,
-                { productId: it.productId, quantity: it.quantity, size: it.size, color: it.color },
+                {
+                    productId: it.productId,
+                    quantity: it.quantity,
+                    size: it.size,
+                    color: it.color,
+                    height: it.height,
+                },
                 { orderId, actor: "admin" },
             );
         }

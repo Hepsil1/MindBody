@@ -15,6 +15,7 @@ export interface TrackedOrder {
         slug: string | null;
         image: string;
         size: string | null;
+        height: string | null;
         color: string | null;
         quantity: number;
         price: number;
@@ -138,6 +139,7 @@ export async function getOrderByToken(token: string): Promise<TrackedOrder | nul
             slug: i.product?.slug || null,
             image: firstImg,
             size: i.size,
+            height: i.height,
             color: i.color,
             quantity: i.quantity,
             price: Number(i.price),

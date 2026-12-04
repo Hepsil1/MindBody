@@ -65,6 +65,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
                 quantity: item.quantity,
                 price: Number(item.price),
                 size: item.size,
+                height: item.height,
                 color: item.color,
             })),
         }));

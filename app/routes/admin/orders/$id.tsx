@@ -18,6 +18,7 @@ import {
     allowedNext,
 } from "../../../utils/statuses";
 import { useState } from "react";
+import { formatHeight } from "../../../utils/height";
 import { ConfirmDialog } from "../../../components/admin/ConfirmDialog";
 import { actionOk, actionError as actionErr } from "../../../utils/action-result.server";
 import { useActionToast } from "../../../components/admin/useActionToast";
@@ -253,7 +254,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
                 if (ord.status !== "cancelled") {
                     const items = await tx.orderItem.findMany({
                         where: { orderId: id },
-                        select: { productId: true, quantity: true, size: true, color: true },
+                        select: {
+                            productId: true,
+                            quantity: true,
+                            size: true,
+                            color: true,
+                            height: true,
+                        },
                     });
                     for (const it of items) {
                         await restoreForCancelTx(
@@ -263,6 +270,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
                                 quantity: it.quantity,
                                 size: it.size,
                                 color: it.color,
+                                height: it.height,
                             },
                             { orderId: id, actor: "admin" },
                         );
@@ -720,6 +728,9 @@ export default function AdminOrderDetails() {
                                                         </svg>
                                                         Розмір: {item.size}
                                                     </span>
+                                                )}
+                                                {item.height && (
+                                                    <span>Зріст: {formatHeight(item.height)}</span>
                                                 )}
                                                 {item.color && (
                                                     <span>

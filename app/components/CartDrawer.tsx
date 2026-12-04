@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useI18n, useMoney, LLink } from "../i18n";
 import { StorageUtils, type CartItem } from "../utils/storage";
 import { getColorLabel } from "../utils/colors";
+import { formatHeight } from "../utils/height";
 
 interface CartDrawerProps {
     isOpen: boolean;
@@ -94,14 +95,14 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
     const handleQuantity = (item: CartItem, delta: number) => {
         if (item.quantity + delta < 1) {
-            StorageUtils.removeFromCart(item.id, item.size, item.color);
+            StorageUtils.removeFromCart(item.id, item.size, item.color, item.height ?? "");
         } else {
-            StorageUtils.updateCartQuantity(item.id, delta, item.size, item.color);
+            StorageUtils.updateCartQuantity(item.id, delta, item.size, item.color, item.height);
         }
     };
 
     const handleRemove = (item: CartItem) => {
-        StorageUtils.removeFromCart(item.id, item.size, item.color);
+        StorageUtils.removeFromCart(item.id, item.size, item.color, item.height ?? "");
     };
 
     return (
@@ -177,7 +178,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                         <div className="cart-drawer__items">
                             {cart.map((item) => (
                                 <div
-                                    key={`${item.id}-${item.size ?? ""}-${item.color ?? ""}`}
+                                    key={`${item.id}-${item.size ?? ""}-${item.height ?? ""}-${item.color ?? ""}`}
                                     className="cart-drawer__item"
                                 >
                                     <div className="cart-drawer__item-image">
@@ -198,6 +199,13 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                                             {item.size && (
                                                 <span>
                                                     {t("Розмір: {size}", { size: item.size })}
+                                                </span>
+                                            )}
+                                            {item.height && (
+                                                <span>
+                                                    {t("Зріст: {height}", {
+                                                        height: formatHeight(item.height, t("см")),
+                                                    })}
                                                 </span>
                                             )}
                                             {item.color && (

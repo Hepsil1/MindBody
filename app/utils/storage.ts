@@ -4,6 +4,8 @@ export interface CartItem {
     price: number;
     image: string;
     size?: string;
+    /** height (зріст), e.g. "158-170" — only for products sold in several heights */
+    height?: string;
     color?: string;
     quantity: number;
 }
@@ -39,7 +41,11 @@ export const StorageUtils = {
     addToCart: (item: CartItem) => {
         const cart = StorageUtils.getCart();
         const existingIndex = cart.findIndex(
-            (i) => i.id === item.id && i.size === item.size && i.color === item.color,
+            (i) =>
+                i.id === item.id &&
+                i.size === item.size &&
+                i.color === item.color &&
+                (i.height ?? "") === (item.height ?? ""),
         );
 
         if (existingIndex > -1) {
@@ -53,14 +59,21 @@ export const StorageUtils = {
         window.dispatchEvent(new Event("cart-item-added"));
     },
 
-    updateCartQuantity: (id: string | number, delta: number, size?: string, color?: string) => {
+    updateCartQuantity: (
+        id: string | number,
+        delta: number,
+        size?: string,
+        color?: string,
+        height?: string,
+    ) => {
         const cart = StorageUtils.getCart();
         const updated = cart.map((item) => {
             // Match loosely if size/color not specified or match exactly
             const isMatch =
                 item.id === id &&
                 (size ? item.size === size : true) &&
-                (color ? item.color === color : true);
+                (color ? item.color === color : true) &&
+                (height ? item.height === height : true);
 
             if (isMatch) {
                 return { ...item, quantity: Math.max(1, item.quantity + delta) };
@@ -72,16 +85,17 @@ export const StorageUtils = {
         window.dispatchEvent(new Event(EVENTS.CART_UPDATED));
     },
 
-    removeFromCart: (id: string | number, size?: string, color?: string) => {
+    removeFromCart: (id: string | number, size?: string, color?: string, height?: string) => {
         let cart = StorageUtils.getCart();
         cart = cart.filter((item) => {
             // Match by id, size, AND color (treat undefined as matching anything)
             const idMatch = item.id === id;
             const sizeMatch = size === undefined || item.size === size;
             const colorMatch = color === undefined || item.color === color;
+            const heightMatch = height === undefined || (item.height ?? "") === height;
 
             // Remove item if ALL criteria match
-            return !(idMatch && sizeMatch && colorMatch);
+            return !(idMatch && sizeMatch && colorMatch && heightMatch);
         });
 
         localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));

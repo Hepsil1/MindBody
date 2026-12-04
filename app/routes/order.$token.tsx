@@ -8,6 +8,7 @@ import { useToast } from "../components/Toast";
 import { trackPurchase } from "../utils/analytics.client";
 import { useSiteSettings, viberChatUrl } from "../utils/site-settings";
 import "../styles/order-page.css";
+import { formatHeight } from "../utils/height";
 
 export const meta: MetaFunction = () => {
     return [
@@ -73,7 +74,10 @@ export default function OrderStatusPage() {
                         name: i.name,
                         price: i.price,
                         quantity: i.quantity,
-                        variant: [i.size, i.color].filter(Boolean).join(" / ") || undefined,
+                        variant:
+                            [i.size, i.height ? formatHeight(i.height, t("см")) : "", i.color]
+                                .filter(Boolean)
+                                .join(" / ") || undefined,
                     })),
                 });
                 try {
@@ -257,6 +261,14 @@ export default function OrderStatusPage() {
                                             {item.size && (
                                                 <span>
                                                     {t("Розмір:")} <strong>{item.size}</strong>
+                                                </span>
+                                            )}
+                                            {item.height && (
+                                                <span>
+                                                    {t("Зріст:")}{" "}
+                                                    <strong>
+                                                        {formatHeight(item.height, t("см"))}
+                                                    </strong>
                                                 </span>
                                             )}
                                             {item.color && (

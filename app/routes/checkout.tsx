@@ -7,6 +7,7 @@ import { trackBeginCheckout, trackPurchase } from "../utils/analytics.client";
 import { formatPhoneUA, getPhoneDigits } from "../utils/phone";
 import { productImageSrc, IMAGE_FALLBACK, formatPrice } from "../utils/format";
 import { getColorLabel } from "../utils/colors";
+import { formatHeight } from "../utils/height";
 import { splitLocalePath, localizePath } from "../i18n/config";
 import { useI18n, useMoney, getT, LLink, plural } from "../i18n";
 import {
@@ -201,17 +202,29 @@ export default function Checkout() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const updateQuantity = (id: string | number, delta: number, size?: string, color?: string) => {
-        const item = items.find((i) => i.id === id && i.size === size && i.color === color);
+    const updateQuantity = (
+        id: string | number,
+        delta: number,
+        size?: string,
+        color?: string,
+        height?: string,
+    ) => {
+        const item = items.find(
+            (i) =>
+                i.id === id &&
+                i.size === size &&
+                i.color === color &&
+                (i.height ?? "") === (height ?? ""),
+        );
         if (item && item.quantity + delta > 0) {
-            StorageUtils.updateCartQuantity(id, delta, size, color);
+            StorageUtils.updateCartQuantity(id, delta, size, color, height);
         } else if (item && item.quantity + delta === 0) {
-            StorageUtils.removeFromCart(id, size, color);
+            StorageUtils.removeFromCart(id, size, color, height ?? "");
         }
     };
 
-    const removeItem = (id: string | number, size?: string, color?: string) => {
-        StorageUtils.removeFromCart(id, size, color);
+    const removeItem = (id: string | number, size?: string, color?: string, height?: string) => {
+        StorageUtils.removeFromCart(id, size, color, height ?? "");
     };
 
     const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -275,6 +288,7 @@ export default function Checkout() {
                         productId: it.id,
                         name: it.name,
                         size: it.size,
+                        height: it.height,
                         color: it.color,
                         quantity: it.quantity,
                     })),
@@ -432,6 +446,7 @@ export default function Checkout() {
                         price: item.price,
                         quantity: item.quantity,
                         size: item.size,
+                        height: item.height,
                         color: item.color,
                     })),
                     total: total,
@@ -1361,7 +1376,7 @@ export default function Checkout() {
                                     <div className="order-items">
                                         {items.map((item) => (
                                             <div
-                                                key={`${item.id}-${item.size ?? ""}-${item.color ?? ""}`}
+                                                key={`${item.id}-${item.size ?? ""}-${item.height ?? ""}-${item.color ?? ""}`}
                                                 className="order-item"
                                             >
                                                 {/* width/height set so the browser reserves the
@@ -1384,7 +1399,15 @@ export default function Checkout() {
                                                         {item.name}
                                                     </span>
                                                     <span className="order-item__meta">
-                                                        {item.size} • {item.quantity} {t("шт")}
+                                                        {[
+                                                            item.size,
+                                                            item.height
+                                                                ? formatHeight(item.height, t("см"))
+                                                                : "",
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(" · ")}{" "}
+                                                        • {item.quantity} {t("шт")}
                                                     </span>
                                                 </div>
                                                 <span className="order-item__price">
@@ -1450,7 +1473,7 @@ export default function Checkout() {
                         <div className="cart-items">
                             {items.map((item) => (
                                 <div
-                                    key={`${item.id}-${item.size ?? ""}-${item.color ?? ""}`}
+                                    key={`${item.id}-${item.size ?? ""}-${item.height ?? ""}-${item.color ?? ""}`}
                                     className="cart-item"
                                 >
                                     <div className="cart-item__image">
@@ -1468,7 +1491,12 @@ export default function Checkout() {
                                             <button
                                                 className="cart-item__delete"
                                                 onClick={() =>
-                                                    removeItem(item.id, item.size, item.color)
+                                                    removeItem(
+                                                        item.id,
+                                                        item.size,
+                                                        item.color,
+                                                        item.height,
+                                                    )
                                                 }
                                             >
                                                 <svg
@@ -1489,6 +1517,14 @@ export default function Checkout() {
                                                     {t("Розмір:")} <strong>{item.size}</strong>
                                                 </span>
                                             )}
+                                            {item.height && (
+                                                <span>
+                                                    {t("Зріст:")}{" "}
+                                                    <strong>
+                                                        {formatHeight(item.height, t("см"))}
+                                                    </strong>
+                                                </span>
+                                            )}
                                             {item.color && (
                                                 <span>
                                                     {t("Колір:")}{" "}
@@ -1505,6 +1541,7 @@ export default function Checkout() {
                                                             -1,
                                                             item.size,
                                                             item.color,
+                                                            item.height,
                                                         )
                                                     }
                                                 >
@@ -1518,6 +1555,7 @@ export default function Checkout() {
                                                             1,
                                                             item.size,
                                                             item.color,
+                                                            item.height,
                                                         )
                                                     }
                                                 >

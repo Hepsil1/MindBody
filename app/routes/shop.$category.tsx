@@ -1,4 +1,5 @@
 import { type LoaderFunctionArgs, type MetaFunction, redirect } from "react-router";
+import { isCustomColorCode } from "../utils/colors";
 import { useLoaderData } from "react-router";
 import { localeFromParam, localeFromParamSafe, localizePath, OG_LOCALE } from "../i18n/config";
 import { useI18n, useMoney, LLink, plural, getT } from "../i18n";
@@ -1005,6 +1006,11 @@ export default function ShopCategory() {
                                                         <button
                                                             key={`dcol-${color}-${idx}`}
                                                             className={`mb-color-swatch ${color} ${selectedColors.includes(color) ? "active" : ""}`}
+                                                            style={
+                                                                isCustomColorCode(color)
+                                                                    ? { backgroundColor: color }
+                                                                    : undefined
+                                                            }
                                                             onClick={() => toggleColor(color)}
                                                             aria-label={t(
                                                                 colorLabels[color] || color,
@@ -1248,6 +1254,11 @@ export default function ShopCategory() {
                                                         <button
                                                             key={`color-${color}-${idx}`}
                                                             className={`mb-color-swatch ${color} ${selectedColors.includes(color) ? "active" : ""}`}
+                                                            style={
+                                                                isCustomColorCode(color)
+                                                                    ? { backgroundColor: color }
+                                                                    : undefined
+                                                            }
                                                             onClick={() => toggleColor(color)}
                                                             aria-label={t(
                                                                 colorLabels[color] || color,

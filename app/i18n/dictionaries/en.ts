@@ -119,4 +119,12 @@ export const en: Record<string, string> = {
     "Casual Колекція": "Casual Collection",
     "Дитяча Колекція": "Kids Collection",
     "Yoga Інвентар": "Yoga Props",
+
+    // --- height (зріст) as a variant next to size ---
+    Зріст: "Height",
+    "Зріст:": "Height:",
+    "Зріст: {height}": "Height: {height}",
+    "Оберіть зріст": "Select a height",
+    "Спершу оберіть зріст": "Please select a height first",
+    см: "cm",
 };

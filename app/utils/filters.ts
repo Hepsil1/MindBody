@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { buildFilterCategories } from "./categoryMap";
+import { DEFAULT_HEIGHTS } from "./height";
 
 export interface PriceRange {
     id: string;
@@ -12,6 +13,8 @@ export interface MergedFilterConfig {
     categories: Record<string, string>;
     colors: Record<string, string>;
     sizes: string[];
+    /** heights (зріст) a size can come in, e.g. "148-160"; products opt in */
+    heights: string[];
     priceRanges: PriceRange[];
 }
 
@@ -46,6 +49,7 @@ export const DEFAULT_FILTER_CONFIG: MergedFilterConfig = {
         other: "Інші",
     },
     sizes: ["XXS-XS", "XS-S", "S-M", "M-L", "L-XL", "XL-XXL"],
+    heights: DEFAULT_HEIGHTS,
     priceRanges: [
         { id: "low", label: "До 1000 ₴", min: 0, max: 1000 },
         { id: "mid", label: "1000 - 3000 ₴", min: 1000, max: 3000 },
@@ -90,6 +94,9 @@ export function parseAndMergeFilterConfig(
         categories: parsedConfig.categories || DEFAULT_FILTER_CONFIG.categories,
         colors: parsedConfig.colors || DEFAULT_FILTER_CONFIG.colors,
         sizes: parsedConfig.sizes || DEFAULT_FILTER_CONFIG.sizes,
+        heights: Array.isArray(parsedConfig.heights)
+            ? parsedConfig.heights.filter((h): h is string => typeof h === "string")
+            : DEFAULT_FILTER_CONFIG.heights,
         priceRanges,
     };
 }
@@ -173,6 +180,7 @@ const FilterConfigSchema = z.object({
     categories: z.record(z.string(), z.string()),
     colors: z.record(z.string(), z.string()),
     sizes: z.array(z.string()),
+    heights: z.array(z.string()).optional(),
     priceRanges: z.array(PriceRangeSchema),
 });
 

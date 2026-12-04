@@ -9,6 +9,7 @@ const Schema = z.object({
     // "" = any size (the shopper subscribed before picking one).
     size: z.string().max(20),
     color: z.string().max(40).optional(),
+    height: z.string().max(20).optional(),
     email: z.string().trim().max(254).email(),
     locale: z.enum(["uk", "en", "ru"]).optional(),
 });
