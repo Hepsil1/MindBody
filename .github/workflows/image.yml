@@ -1,0 +1,107 @@
+name: Build image
+
+# Builds the production image on GitHub's runners (free for public repos) and
+# publishes it to GHCR. Coolify then only pulls it (see ./Dockerfile).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/hepsil1/mindbody
+
+jobs:
+  image:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        # same command as production had under Nixpacks
+        run: npm ci
+
+      - name: Restore image-variant cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/image-variants
+          # exact hit (no photo changed) = nothing to encode and nothing to save;
+          # a changed/new photo falls back to the newest cache and saves the superset
+          key: img-variants-v1-${{ hashFiles('public/**/*.jpg', 'public/**/*.JPG', 'public/**/*.jpeg', 'public/**/*.JPEG', 'public/**/*.webp', 'scripts/generate-image-variants.mjs') }}
+          restore-keys: img-variants-v1-
+
+      - name: Responsive image variants (WebP/AVIF/LQIP)
+        env:
+          IMAGE_VARIANTS_CACHE: ${{ github.workspace }}/.cache/image-variants
+          # /app/public/uploads is a persistent volume on the server
+          IMAGE_VARIANTS_SKIP_UPLOADS: "1"
+        run: node scripts/generate-image-variants.mjs
+
+      - name: Build app
+        env:
+          # placeholders so app/utils/env.server.ts validates while the build loads
+          # server modules; nothing from here is embedded in the bundle
+          DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci"
+          SESSION_SECRET: "ci-secret-must-be-at-least-32-characters-long"
+          SITE_URL: "https://mindbody-sportwear.com"
+          ADMIN_PASSWORD: "ci-password"
+          NOVA_POSHTA_API_KEY: "ci-placeholder"
+        run: npm run build
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image (commit tag)
+        uses: docker/build-push-action@v6
+        env:
+          SOURCE_DATE_EPOCH: "1700000000"
+        with:
+          context: .
+          file: Dockerfile.runtime
+          # identical content => identical layer digests, so the server re-downloads
+          # only layers that really changed (node_modules/public almost never do)
+          outputs: type=image,name=${{ env.IMAGE }}:sha-${{ github.sha }},push=true,rewrite-timestamp=true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test (the image must boot and serve a static file)
+        run: |
+          docker run -d --name smoke -p 3000:3000 \
+            -e NODE_ENV=production -e PORT=3000 \
+            -e DATABASE_URL=postgresql://x:x@127.0.0.1:5432/x \
+            -e SESSION_SECRET=smoke-secret-must-be-at-least-32-characters \
+            -e SITE_URL=https://mindbody-sportwear.com \
+            -e ADMIN_PASSWORD=smoke -e NOVA_POSHTA_API_KEY=smoke \
+            -e IG_SCRAPE_ENABLED=false \
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/brand-sun.png || true)
+            [ "$code" = "200" ] && echo "static file served after ${i}s" && exit 0
+            sleep 1
+          done
+          docker logs smoke | tail -40
+          echo "::error::image did not serve a static file"
+          exit 1
+
+      - name: Publish as latest
+        # only a healthy image becomes what the server deploys
+        run: docker buildx imagetools create -t ${{ env.IMAGE }}:latest ${{ env.IMAGE }}:sha-${{ github.sha }}
