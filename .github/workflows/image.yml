@@ -63,6 +63,29 @@ jobs:
           IMAGE_VARIANTS_SKIP_UPLOADS: "1"
         run: node scripts/generate-image-variants.mjs
 
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Heavy base image (node_modules + photos) — rebuilt only when its inputs change
+        id: base
+        run: |
+          # hash of everything that ends up in the base: lock file, prisma schema (client is
+          # generated into node_modules), the tracked photos, the variant script, the Dockerfile
+          key=$( (sha1sum package-lock.json prisma/schema.prisma scripts/generate-image-variants.mjs Dockerfile.base; git ls-files -s public) | sha1sum | cut -c1-20 )
+          base="${{ env.IMAGE }}-base:$key"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          if docker manifest inspect "$base" > /dev/null 2>&1; then
+            echo "base $base already published — reusing"
+          else
+            echo "building base $base"
+            docker buildx build -f Dockerfile.base --provenance=false --push -t "$base" .
+          fi
+
       - name: Build app
         env:
           # placeholders so app/utils/env.server.ts validates while the build loads
@@ -74,26 +97,9 @@ jobs:
           NOVA_POSHTA_API_KEY: "ci-placeholder"
         run: npm run build
 
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push image (commit tag)
-        uses: docker/build-push-action@v6
-        env:
-          SOURCE_DATE_EPOCH: "1700000000"
-        with:
-          context: .
-          file: Dockerfile.runtime
-          # identical content => identical layer digests, so the server re-downloads
-          # only layers that really changed (node_modules/public almost never do)
-          outputs: type=image,name=${{ env.IMAGE }}:sha-${{ github.sha }},push=true,rewrite-timestamp=true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Build and push release image (commit tag)
+        run: |
+          docker buildx build -f Dockerfile.runtime --provenance=false --push             --build-arg BASE="${{ steps.base.outputs.base }}"             -t "${{ env.IMAGE }}:sha-${{ github.sha }}" .
 
       - name: Smoke test (boot like production, run the post-deploy command, load real pages)
         run: |

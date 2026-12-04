@@ -1,12 +1,4 @@
 # Allow-list: only what Dockerfile.runtime copies.
 *
-!node_modules
-!package.json
-!package-lock.json
-!prisma
-!public
 !build
 !server.js
-# product photos live on the server's persistent volume, never in the image
-public/uploads
-**/.cache

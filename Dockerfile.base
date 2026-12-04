@@ -1,0 +1,22 @@
+# Heavy, rarely-changing part of the production image: Node runtime + node_modules +
+# public/ (photos and their generated WebP/AVIF variants). Built by .github/workflows/image.yml
+# only when package-lock.json, the prisma schema, the image sources or the variant script
+# change, and tagged with a hash of exactly those inputs. Every normal release reuses it,
+# so the release image on top (Dockerfile.runtime) is only the ~100 MB of fresh build output.
+FROM node:22-bookworm-slim
+
+LABEL org.opencontainers.image.source="https://github.com/Hepsil1/MindBody"
+
+ENV NODE_ENV=production
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl ca-certificates curl wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# node_modules keeps the dev dependencies on purpose — the post-deploy command
+# (`npx prisma migrate deploy && npx tsx prisma/seed.ts`) needs prisma.
+COPY node_modules ./node_modules
+COPY package.json package-lock.json ./
+COPY prisma ./prisma
+COPY public ./public
