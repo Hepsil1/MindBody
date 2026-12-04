@@ -107,8 +107,7 @@ jobs:
           # exactly what Coolify runs after a deploy (prisma CLI + tsx must be inside the image)
           out=$(docker exec smoke sh -c 'npx prisma migrate deploy && npx tsx prisma/seed.ts' 2>&1) || {
             echo "$out"
-            echo "::error::post-deploy command failed: $(echo "$out" | tail -12 | tr '
-' '|' | cut -c1-900)"
+            echo "::error::post-deploy command failed: $(echo "$out" | tail -12 | tr '\012' '|' | cut -c1-900)"
             exit 1
           }
           echo "$out" | tail -8
